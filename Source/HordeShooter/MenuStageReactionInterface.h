@@ -11,7 +11,7 @@ enum class EMenuEnemyReaction : uint8
 {
 	IdleDance,
 	Panic,
-	CrossAsms,
+	CrossArms,
 	Clap
 };
 
