@@ -119,13 +119,13 @@ void UHordeMainMenuWidget::HandlePlayClicked()
 
 void UHordeMainMenuWidget::HandleArsenalClicked()
 {
-    HideMainMenuPanel();
     OpenArsenalOverlay();
 }
 
 void UHordeMainMenuWidget::OpenArsenalOverlay()
 {
     HideAllOverlays();
+    HideMainMenuPanel();
 
     if(Overlay_Arsenal) Overlay_Arsenal->SetVisibility(ESlateVisibility::Visible);
 
