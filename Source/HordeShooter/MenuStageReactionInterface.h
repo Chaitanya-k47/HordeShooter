@@ -9,10 +9,13 @@
 UENUM(BlueprintType)
 enum class EMenuEnemyReaction : uint8
 {
-	IdleDance,
+	Idle,
+	Dance,
 	Panic,
 	CrossArms,
-	Clap
+	Clap,
+	Flex,       // Arsenal (Combat ready / flexing)
+	Confused    // Settings (Puzzled / scratching head)
 };
 
 // This class does not need to be modified.

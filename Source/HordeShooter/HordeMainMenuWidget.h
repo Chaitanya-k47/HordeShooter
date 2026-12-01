@@ -43,6 +43,7 @@ public:
 	//public so the 3d enemy and speech bubble can open it direclty on click
 	UFUNCTION(BlueprintCallable, Category = "Menu Navigation")
 	void OpenArsenalOverlay();
+	
 
 protected:
 	virtual void NativeConstruct() override;
@@ -116,12 +117,19 @@ private:
 	UFUNCTION() void HandleResetKeybinds();
 
 	//button hover handlers to drive 3d stage enemy reactions
-	UFUNCTION() void OnPlayHovered() { BroadcastEnemyReaction(EMenuEnemyReaction::Panic); }
-	UFUNCTION() void OnPlayUnhovered() { BroadcastEnemyReaction(EMenuEnemyReaction::IdleDance); }
-	UFUNCTION() void OnExitHovered() { BroadcastEnemyReaction(EMenuEnemyReaction::CrossArms); }
-	UFUNCTION() void OnExitUnhovered() { BroadcastEnemyReaction(EMenuEnemyReaction::IdleDance); }
-	UFUNCTION() void OnCreditsHovered() { BroadcastEnemyReaction(EMenuEnemyReaction::Clap); }
-	UFUNCTION() void OnCreditsUnhovered() { BroadcastEnemyReaction(EMenuEnemyReaction::IdleDance); }
+	UFUNCTION() void OnPlayHovered() { SetHoverReaction(EMenuEnemyReaction::Panic); }
+	UFUNCTION() void OnPlayUnhovered() { SetHoverReaction(EMenuEnemyReaction::Idle); }
+	UFUNCTION() void OnExitHovered() { SetHoverReaction(EMenuEnemyReaction::CrossArms); }
+	UFUNCTION() void OnExitUnhovered() { SetHoverReaction(EMenuEnemyReaction::Idle); }
+	UFUNCTION() void OnCreditsHovered() { SetHoverReaction(EMenuEnemyReaction::Clap); }
+	UFUNCTION() void OnCreditsUnhovered() { SetHoverReaction(EMenuEnemyReaction::Idle); }
+	UFUNCTION() void OnArsenalHovered() { SetHoverReaction(EMenuEnemyReaction::Flex); }
+	UFUNCTION() void OnArsenalUnhovered() { SetHoverReaction(EMenuEnemyReaction::Idle); }
+	UFUNCTION() void OnSettingsHovered() { SetHoverReaction(EMenuEnemyReaction::Confused); }
+	UFUNCTION() void OnSettingsUnhovered(){ SetHoverReaction(EMenuEnemyReaction::Idle); }
+
+	EMenuEnemyReaction ActiveOverlayReaction = EMenuEnemyReaction::Idle;
+	void SetHoverReaction(EMenuEnemyReaction HoverReaction);
 
 	//internal helpers
 	void HideAllOverlays();

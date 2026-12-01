@@ -39,8 +39,18 @@ void UHordeMainMenuWidget::NativeConstruct()
         Btn_Play->OnHovered.AddDynamic(this, &UHordeMainMenuWidget::OnPlayHovered);
         Btn_Play->OnUnhovered.AddDynamic(this, &UHordeMainMenuWidget::OnPlayUnhovered);
     }
-    if(Btn_Arsenal) Btn_Arsenal->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleArsenalClicked);
-	if(Btn_Settings) Btn_Settings->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleSettingsClicked);
+    if(Btn_Arsenal)
+	{
+		Btn_Arsenal->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleArsenalClicked);
+		Btn_Arsenal->OnHovered.AddDynamic(this, &UHordeMainMenuWidget::OnArsenalHovered);
+		Btn_Arsenal->OnUnhovered.AddDynamic(this, &UHordeMainMenuWidget::OnArsenalUnhovered);
+	}
+	if(Btn_Settings)
+	{
+		Btn_Settings->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleSettingsClicked);
+		Btn_Settings->OnHovered.AddDynamic(this, &UHordeMainMenuWidget::OnSettingsHovered);
+		Btn_Settings->OnUnhovered.AddDynamic(this, &UHordeMainMenuWidget::OnSettingsUnhovered);
+	}
     if(Btn_Credits)
     {
         Btn_Credits->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleCreditsClicked);
@@ -139,6 +149,10 @@ void UHordeMainMenuWidget::OpenArsenalOverlay()
 
     //open the first tab by default
     SelectTabWeapons();
+
+    //lock reaction to Flex while Arsenal is open
+    ActiveOverlayReaction = EMenuEnemyReaction::Flex;
+    BroadcastEnemyReaction(ActiveOverlayReaction);
 }
 
 void UHordeMainMenuWidget::HandleSettingsClicked()
@@ -146,6 +160,10 @@ void UHordeMainMenuWidget::HandleSettingsClicked()
     HideAllOverlays();
     HideMainMenuPanel();
 	if(Overlay_Settings) Overlay_Settings->SetVisibility(ESlateVisibility::Visible);
+
+    //lock reaction to Confused while Settings is open
+	ActiveOverlayReaction = EMenuEnemyReaction::Confused;
+	BroadcastEnemyReaction(ActiveOverlayReaction);
 }
 
 void UHordeMainMenuWidget::HandleCreditsClicked()
@@ -153,6 +171,10 @@ void UHordeMainMenuWidget::HandleCreditsClicked()
     HideAllOverlays();
     HideMainMenuPanel();
 	if(Overlay_Credits) Overlay_Credits->SetVisibility(ESlateVisibility::Visible);
+
+    //lock reaction to Clap while Credits is open
+    ActiveOverlayReaction = EMenuEnemyReaction::Clap;
+	BroadcastEnemyReaction(ActiveOverlayReaction);
 }
 
 void UHordeMainMenuWidget::HandleExitClicked()
@@ -181,6 +203,9 @@ void UHordeMainMenuWidget::HideAllOverlays()
 	if(Overlay_Arsenal)  Overlay_Arsenal->SetVisibility(ESlateVisibility::Hidden);
 	if(Overlay_Settings) Overlay_Settings->SetVisibility(ESlateVisibility::Hidden);
 	if(Overlay_Credits)  Overlay_Credits->SetVisibility(ESlateVisibility::Hidden);
+
+    ActiveOverlayReaction = EMenuEnemyReaction::Idle;
+	BroadcastEnemyReaction(EMenuEnemyReaction::Idle);
 }
 
 void UHordeMainMenuWidget::SelectTabWeapons()
@@ -306,6 +331,17 @@ void UHordeMainMenuWidget::HandleResetKeybinds()
 
 		PopulateKeybinds();
 	}
+}
+
+void UHordeMainMenuWidget::SetHoverReaction(EMenuEnemyReaction HoverReaction)
+{
+	//priority rule: do not override reaction if an overlay modal is currently open
+	if(ActiveOverlayReaction != EMenuEnemyReaction::Idle)
+	{
+		return;
+	}
+
+	BroadcastEnemyReaction(HoverReaction);
 }
 
 void UHordeMainMenuWidget::BroadcastEnemyReaction(EMenuEnemyReaction Reaction)

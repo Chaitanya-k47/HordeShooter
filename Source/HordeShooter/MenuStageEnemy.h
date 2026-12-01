@@ -19,7 +19,12 @@ public:
 	virtual void SetMenuReaction_Implementation(EMenuEnemyReaction Reaction) override;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Menu Reaction")
-	EMenuEnemyReaction CurrentReaction = EMenuEnemyReaction::IdleDance;
+	EMenuEnemyReaction CurrentReaction = EMenuEnemyReaction::Idle;
+
+	//called by AnimBP when the dance sequence finishes
+	UFUNCTION(BlueprintCallable, Category = "Menu Reaction")
+	void OnDanceFinished();
+
 
 protected:
 	// Called when the game starts or when spawned
@@ -31,13 +36,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	class USkeletalMeshComponent* MeshComp;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	class UWidgetComponent* SpeechBubbleComp;
-
 	UFUNCTION()
 	void HandleActorClicked(AActor* TouchedActor, FKey ButtonPressed);
-
-	UFUNCTION()
-	void OpenArsenalInMenu();
-
 };

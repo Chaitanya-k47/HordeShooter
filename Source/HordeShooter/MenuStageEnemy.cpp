@@ -29,15 +29,6 @@ AMenuStageEnemy::AMenuStageEnemy()
 	MeshComp->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
 	MeshComp->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-
-	SpeechBubbleComp = CreateDefaultSubobject<UWidgetComponent>(TEXT("SpeechBubbleComp"));
-	SpeechBubbleComp->SetupAttachment(RootComponent);
-	SpeechBubbleComp->SetRelativeLocation(FVector(0.0f, 0.0f, 130.0f));
-	//Screen space: faces camera automatically, crystal clear resolution
-	SpeechBubbleComp->SetWidgetSpace(EWidgetSpace::Screen);
-	SpeechBubbleComp->SetDrawSize(FVector2D(260.0f, 90.0f));
-
-
 }
 
 // Called when the game starts or when spawned
@@ -46,19 +37,6 @@ void AMenuStageEnemy::BeginPlay()
 	Super::BeginPlay();
 
 	OnClicked.AddDynamic(this, &AMenuStageEnemy::HandleActorClicked);
-
-	if(SpeechBubbleComp)
-	{
-		if(UUserWidget* BubbleWidget = SpeechBubbleComp->GetUserWidgetObject())
-		{
-			if(UButton* ClickBtn = Cast<UButton>(BubbleWidget->GetWidgetFromName(FName("Btn_BubbleClick"))))
-			{
-				ClickBtn->OnClicked.AddDynamic(this, &AMenuStageEnemy::OpenArsenalInMenu);
-			}
-
-		}
-	}
-	
 }
 
 void AMenuStageEnemy::SetMenuReaction_Implementation(EMenuEnemyReaction Reaction)
@@ -68,19 +46,14 @@ void AMenuStageEnemy::SetMenuReaction_Implementation(EMenuEnemyReaction Reaction
 
 void AMenuStageEnemy::HandleActorClicked(AActor* TouchedActor, FKey ButtonPressed)
 {
-	OpenArsenalInMenu();
+	CurrentReaction = EMenuEnemyReaction::Dance;
 }
 
-void AMenuStageEnemy::OpenArsenalInMenu()
+void AMenuStageEnemy::OnDanceFinished()
 {
-	if(APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
+	//return to Idle only if we were still in Dance
+	if(CurrentReaction == EMenuEnemyReaction::Dance)
 	{
-		if(AMenuPlayerController* MenuPC = Cast<AMenuPlayerController>(PC))
-		{
-			if(MenuPC->MainMenuWidget)
-			{
-				MenuPC->MainMenuWidget->OpenArsenalOverlay();
-			}
-		}
+		CurrentReaction = EMenuEnemyReaction::Idle;
 	}
 }
