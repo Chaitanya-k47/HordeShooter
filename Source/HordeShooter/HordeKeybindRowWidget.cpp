@@ -46,13 +46,47 @@ void UHordeKeybindRowWidget::HandleKeySelected(FInputChord SelectedKey)
     UEnhancedInputUserSettings* UserSettings = Subsystem->GetUserSettings();
 	if(!UserSettings) return;
 
+    const FKey NewKey = SelectedKey.Key;
+
+    if(NewKey.IsValid() && NewKey != EKeys::Escape)
+    {
+        if(const UEnhancedPlayerMappableKeyProfile* Profile = UserSettings->GetActiveKeyProfile())
+        {
+            for(const auto& Pair : Profile->GetPlayerMappingRows())
+            {
+                const FName OtherMappingName = Pair.Key;
+                if(OtherMappingName == ActionMappingName) continue; //skip this row (self)
+
+                for(const FPlayerKeyMapping& Mapping : Pair.Value.Mappings)
+                {
+                    if(Mapping.GetCurrentKey() == NewKey)
+                    {
+                        //unbind the conflicting action
+                        FMapPlayerKeyArgs UnbindArgs;
+                        UnbindArgs.MappingName = OtherMappingName;
+                        UnbindArgs.Slot = EPlayerMappableKeySlot::First;
+                        UnbindArgs.NewKey = EKeys::Invalid;
+
+                        FGameplayTagContainer UnbindFailure;
+                        UserSettings->MapPlayerKey(UnbindArgs, UnbindFailure);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    //commit new key
     FMapPlayerKeyArgs Args;
 	Args.MappingName = ActionMappingName;
 	Args.Slot = EPlayerMappableKeySlot::First; //primary slot for now, we can add a secondary slot later if we want(alternate keybind for same action)
-	Args.NewKey = SelectedKey.Key;
+	Args.NewKey = NewKey;
 
     FGameplayTagContainer FailureReason;
     UserSettings->MapPlayerKey(Args, FailureReason);
     UserSettings->ApplySettings();
     UserSettings->AsyncSaveSettings();
+
+    //broadcast the key change to parent settings panel
+    OnKeybindCommitted.Broadcast();
 }

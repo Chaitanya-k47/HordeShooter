@@ -13,6 +13,8 @@ class UProgressBar;
 class UButton;
 class UCanvasPanel;
 class UImage;
+class UHordeSettingsWidget;
+class UHordeArsenalWidget;
 class UWidgetAnimation;
 
 UCLASS()
@@ -91,6 +93,22 @@ protected:
 	UPROPERTY(Transient, meta = (BindWidgetAnim))
 	UWidgetAnimation* InvulFadeAnim;
 
+	// --- PAUSE MENU BINDINGS ---
+	UPROPERTY(meta = (BindWidget)) UWidget* PausePanel;
+	UPROPERTY(meta = (BindWidget)) UButton* Btn_Resume;
+	UPROPERTY(meta = (BindWidget)) UButton* Btn_PauseSettings;
+	UPROPERTY(meta = (BindWidget)) UButton* Btn_PauseIntel;
+	UPROPERTY(meta = (BindWidget)) UButton* Btn_Restart;
+	UPROPERTY(meta = (BindWidget)) UButton* Btn_ExitToMainMenu;
+
+	//reusable embedded subwidgets
+	UPROPERTY(meta = (BindWidget)) UHordeSettingsWidget* SubWidget_Settings;
+	UPROPERTY(meta = (BindWidget)) UHordeArsenalWidget* SubWidget_Arsenal;
+
+	// --- START GAME PROMPT ---
+	UPROPERTY(meta = (BindWidget)) UWidget* StartPromptPanel;
+	UPROPERTY(Transient, meta = (BindWidgetAnim)) UWidgetAnimation* Anim_PulsingPrompt;
+
 	virtual void NativeConstruct() override;
 
 public:
@@ -120,6 +138,12 @@ public:
 
 	void ToggleInvulnerabilityEffect(bool bIsActive);
 
+	void ShowPauseMenu();
+	void HidePauseMenu();
+	bool IsPauseMenuVisible() const;
+
+	void HideStartPrompt();
+
 private:
 
 	UFUNCTION()
@@ -135,5 +159,16 @@ private:
 	void OnAmmoUpgradeClicked();
 
 	void ExecuteUpgrade(EPlayerUpgradeType UpgradeType);
+
+	UFUNCTION() void HandleResumeClicked();
+	UFUNCTION() void HandlePauseSettingsClicked();
+	UFUNCTION() void HandlePauseIntelClicked();
+	UFUNCTION() void HandleRestartClicked();
+	UFUNCTION() void HandleExitToMainMenuClicked();
+
+	UFUNCTION() void OnSubSettingsClosed();
+	UFUNCTION() void OnSubArsenalClosed();
+
+	void HideSubOverlays();
 
 };

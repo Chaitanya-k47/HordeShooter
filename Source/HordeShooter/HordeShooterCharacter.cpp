@@ -1337,36 +1337,65 @@ void AHordeShooterCharacter::FellOutOfWorld(const class UDamageType& dmgType)
 void AHordeShooterCharacter::TogglePause()
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC) return;
+	if (!PC) return;
 
-    bool bIsPaused = UGameplayStatics::IsGamePaused(GetWorld());
+	AHordeShooterPlayerController* HordePC = Cast<AHordeShooterPlayerController>(PC);
+	UHordeShooterHUDWidget* HUD = HordePC ? HordePC->PlayerHUDWidget : nullptr;
 
-    if (bIsPaused)
-    {
-        // UNPAUSE
-        UGameplayStatics::SetGamePaused(GetWorld(), false);
+	bool bIsPaused = UGameplayStatics::IsGamePaused(GetWorld());
 
-        PC->SetInputMode(FInputModeGameOnly());
-        PC->bShowMouseCursor = false;
-    }
-    else
-    {
-        // PAUSE
-        UGameplayStatics::SetGamePaused(GetWorld(), true);
+	if (bIsPaused)
+	{
+		// UNPAUSE
+		UGameplayStatics::SetGamePaused(GetWorld(), false);
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
 
-        PC->SetInputMode(FInputModeUIOnly());
-        PC->bShowMouseCursor = true;
-    }
+		if (HUD) HUD->HidePauseMenu();
+	}
+	else
+	{
+		// Cannot pause if player is dead or game over is active
+		if (CurrentHealth <= 0.0f) return;
+
+		// PAUSE
+		UGameplayStatics::SetGamePaused(GetWorld(), true);
+		FInputModeGameAndUI InputMode;
+		InputMode.SetHideCursorDuringCapture(false);
+		if (HUD)
+		{
+			InputMode.SetWidgetToFocus(HUD->TakeWidget());
+			HUD->ShowPauseMenu();
+		}
+		PC->SetInputMode(InputMode);
+		PC->bShowMouseCursor = true;
+	}
 }
 
 void AHordeShooterCharacter::GenerateArena()
 {
-	// Find the one and only Arena Manager in the world
+#if !WITH_EDITOR
+	// In packaged / release builds: Strictly lock button once Wave 1 has initiated
+	if (bHasInitiatedFirstWave)
+	{
+		return;
+	}
+#endif
+
 	AActor* ArenaActor = UGameplayStatics::GetActorOfClass(GetWorld(), AArenaManager::StaticClass());
-	
 	if (AArenaManager* ArenaManager = Cast<AArenaManager>(ArenaActor))
 	{
 		ArenaManager->BeginNewLayoutGeneration();
+		bHasInitiatedFirstWave = true;
+
+		// Hide the pulsing "[ENTER] TO INITIATE" prompt on the HUD
+		if (AHordeShooterPlayerController* PC = Cast<AHordeShooterPlayerController>(GetController()))
+		{
+			if (PC->PlayerHUDWidget)
+			{
+				PC->PlayerHUDWidget->HideStartPrompt();
+			}
+		}
 	}
 }
 

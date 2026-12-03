@@ -504,9 +504,6 @@ protected:
 	//Reload callback:
 	void ReloadWeapon();
 
-	//Pause callback:(later shift this to player controller)
-	void TogglePause();
-
 	//jump fn override.
 	virtual void OnJumped_Implementation() override;
 
@@ -521,6 +518,12 @@ protected:
 	void ExecuteSlamDrop();
 
 	virtual void FellOutOfWorld(const class UDamageType& dmgType) override; 
+
+	//tracks whether Wave 1 has initiated
+	bool bHasInitiatedFirstWave = false;
+
+	//override input callbacks
+	void TogglePause();
 
 private:
 	//State variables:

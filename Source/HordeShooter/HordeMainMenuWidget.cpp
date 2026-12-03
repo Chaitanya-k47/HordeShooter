@@ -2,23 +2,14 @@
 
 
 #include "HordeMainMenuWidget.h"
-#include "HordeKeybindRowWidget.h"
+#include "HordeArsenalWidget.h"
+#include "HordeSettingsWidget.h"
 #include "HordeGameInstance.h"
 #include "Components/Button.h"
-#include "Components/Slider.h"
-#include "Components/TextBlock.h"
-#include "Components/ScrollBox.h"
-#include "Components/ScrollBoxSlot.h"
-#include "Components/WidgetSwitcher.h"
 #include "Components/CanvasPanel.h"
 #include "Animation/WidgetAnimation.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "GameFramework/GameUserSettings.h"
-#include "EnhancedInputSubsystems.h"
-#include "UserSettings/EnhancedInputUserSettings.h"
-#include "EnhancedActionKeyMapping.h"
-#include "GameplayTagContainer.h"
 
 void UHordeMainMenuWidget::NativeConstruct()
 {
@@ -31,6 +22,7 @@ void UHordeMainMenuWidget::NativeConstruct()
 
     //2. hide all overlays
     HideAllOverlays();
+    ShowMainMenuPanel();
 
     //3. navigation stack bindings
     if(Btn_Play)
@@ -64,23 +56,18 @@ void UHordeMainMenuWidget::NativeConstruct()
 		Btn_Exit->OnUnhovered.AddDynamic(this, &UHordeMainMenuWidget::OnExitUnhovered);
     }
 
-    // 4. modal close bindings
-	if(Btn_CloseArsenal) Btn_CloseArsenal->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleCloseModalsClicked);
-	if(Btn_CloseSettings) Btn_CloseSettings->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleCloseModalsClicked);
-	if(Btn_CloseCredits) Btn_CloseCredits->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleCloseModalsClicked);
+    if(SubWidget_Arsenal)
+	{
+		SubWidget_Arsenal->OnArsenalClosed.RemoveDynamic(this, &UHordeMainMenuWidget::HandleArsenalClosed);
+		SubWidget_Arsenal->OnArsenalClosed.AddDynamic(this, &UHordeMainMenuWidget::HandleArsenalClosed);
+	}
+	if(SubWidget_Settings)
+	{
+		SubWidget_Settings->OnSettingsClosed.RemoveDynamic(this, &UHordeMainMenuWidget::HandleSettingsClosed);
+		SubWidget_Settings->OnSettingsClosed.AddDynamic(this, &UHordeMainMenuWidget::HandleSettingsClosed);
+	}
 
-    //5. arsenal tab switcher bindings
-	if(Btn_TabWeapons) Btn_TabWeapons->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SelectTabWeapons);
-	if(Btn_TabEnemies) Btn_TabEnemies->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SelectTabEnemies);
-	if(Btn_TabEnergies) Btn_TabEnergies->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SelectTabEnergies);
-
-    //6. settings panel bindings
-    if(Btn_QualityLow) Btn_QualityLow->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SetQualityLow);
-	if(Btn_QualityMedium) Btn_QualityMedium->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SetQualityMedium);
-	if(Btn_QualityHigh) Btn_QualityHigh->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SetQualityHigh);
-	if(Btn_QualityEpic) Btn_QualityEpic->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::SetQualityEpic);
-    if(Slider_Sensitivity) Slider_Sensitivity->OnValueChanged.AddDynamic(this, &UHordeMainMenuWidget::HandleSensitivityChanged);
-	if(Btn_ResetKeybinds)Btn_ResetKeybinds->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleResetKeybinds);
+    if(Btn_CloseCredits) Btn_CloseCredits->OnClicked.AddDynamic(this, &UHordeMainMenuWidget::HandleCloseCreditsClicked);
 
     //7. check SaveGame for Intel notif badge and sensitivity
     if(UHordeGameInstance* GI = Cast<UHordeGameInstance>(GetGameInstance()))
@@ -94,23 +81,7 @@ void UHordeMainMenuWidget::NativeConstruct()
             if(Badge_ArsenalNotification) Badge_ArsenalNotification->SetVisibility(ESlateVisibility::HitTestInvisible);
             if(Anim_PulsingBadge) PlayAnimation(Anim_PulsingBadge, 0.0f, 0, EUMGSequencePlayMode::Forward, 1.0f); // 0 loops = infinite
         }
-
-        //initialize mouse sensitivity slider
-        float SavedSens = GI->GetMouseSensitivity();
-        if(Slider_Sensitivity) Slider_Sensitivity->SetValue(SavedSens);
-        if(Text_SensitivityValue) Text_SensitivityValue->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), SavedSens)));
     }
-
-    //8. Sync Current Scalability Level with Buttons
-    if(GEngine)
-    {
-        if(UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
-        {
-            UpdateQualityButtonsState(UserSettings->GetOverallScalabilityLevel());
-        }
-    }
-
-    PopulateKeybinds();
 }
 
 void UHordeMainMenuWidget::HandlePlayClicked()
@@ -137,7 +108,11 @@ void UHordeMainMenuWidget::OpenArsenalOverlay()
     HideAllOverlays();
     HideMainMenuPanel();
 
-    if(Overlay_Arsenal) Overlay_Arsenal->SetVisibility(ESlateVisibility::Visible);
+    if(SubWidget_Arsenal)
+	{
+		SubWidget_Arsenal->ResetToWeaponsTab();
+		SubWidget_Arsenal->SetVisibility(ESlateVisibility::Visible);
+	}
 
     //mark HasViewedArsenal in SaveGame and stop the pulsing animation
     if(UHordeGameInstance* GI = Cast<UHordeGameInstance>(GetGameInstance()))
@@ -146,9 +121,6 @@ void UHordeMainMenuWidget::OpenArsenalOverlay()
     }
     if(Anim_PulsingBadge) StopAnimation(Anim_PulsingBadge);
     if(Badge_ArsenalNotification) Badge_ArsenalNotification->SetVisibility(ESlateVisibility::Collapsed);
-
-    //open the first tab by default
-    SelectTabWeapons();
 
     //lock reaction to Flex while Arsenal is open
     ActiveOverlayReaction = EMenuEnemyReaction::Flex;
@@ -159,7 +131,12 @@ void UHordeMainMenuWidget::HandleSettingsClicked()
 {
     HideAllOverlays();
     HideMainMenuPanel();
-	if(Overlay_Settings) Overlay_Settings->SetVisibility(ESlateVisibility::Visible);
+
+	if(SubWidget_Settings)
+	{
+		SubWidget_Settings->RefreshSettings();
+		SubWidget_Settings->SetVisibility(ESlateVisibility::Visible);
+	}
 
     //lock reaction to Confused while Settings is open
 	ActiveOverlayReaction = EMenuEnemyReaction::Confused;
@@ -182,10 +159,22 @@ void UHordeMainMenuWidget::HandleExitClicked()
     UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
 
-void UHordeMainMenuWidget::HandleCloseModalsClicked()
+void UHordeMainMenuWidget::HandleCloseCreditsClicked()
 {
-    HideAllOverlays();
-    ShowMainMenuPanel();
+	HideAllOverlays();
+	ShowMainMenuPanel();
+}
+
+void UHordeMainMenuWidget::HandleArsenalClosed()
+{
+	HideAllOverlays();
+	ShowMainMenuPanel();
+}
+
+void UHordeMainMenuWidget::HandleSettingsClosed()
+{
+	HideAllOverlays();
+	ShowMainMenuPanel();
 }
 
 void UHordeMainMenuWidget::HideMainMenuPanel()
@@ -200,137 +189,12 @@ void UHordeMainMenuWidget::ShowMainMenuPanel()
 
 void UHordeMainMenuWidget::HideAllOverlays()
 {
-	if(Overlay_Arsenal)  Overlay_Arsenal->SetVisibility(ESlateVisibility::Hidden);
-	if(Overlay_Settings) Overlay_Settings->SetVisibility(ESlateVisibility::Hidden);
-	if(Overlay_Credits)  Overlay_Credits->SetVisibility(ESlateVisibility::Hidden);
+	if (SubWidget_Arsenal) SubWidget_Arsenal->SetVisibility(ESlateVisibility::Hidden);
+	if (SubWidget_Settings) SubWidget_Settings->SetVisibility(ESlateVisibility::Hidden);
+	if (Overlay_Credits) Overlay_Credits->SetVisibility(ESlateVisibility::Hidden);
 
     ActiveOverlayReaction = EMenuEnemyReaction::Idle;
 	BroadcastEnemyReaction(EMenuEnemyReaction::Idle);
-}
-
-void UHordeMainMenuWidget::SelectTabWeapons()
-{
-    if(Switcher_ArsenalTabs) Switcher_ArsenalTabs->SetActiveWidgetIndex(0);
-}
-
-void UHordeMainMenuWidget::SelectTabEnemies()
-{
-    if(Switcher_ArsenalTabs) Switcher_ArsenalTabs->SetActiveWidgetIndex(1);
-}
-
-void UHordeMainMenuWidget::SelectTabEnergies()
-{
-    if(Switcher_ArsenalTabs) Switcher_ArsenalTabs->SetActiveWidgetIndex(2); 
-}
-
-void UHordeMainMenuWidget::ApplyGraphicsPreset(int32 Level)
-{
-    if(GEngine)
-    {
-        if(UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
-        {
-            UserSettings->SetOverallScalabilityLevel(Level);
-            UserSettings->ApplySettings(false); //(ApplySettings with bCheckForCommandLineOverrides set to false)
-            UpdateQualityButtonsState(Level);
-        }
-    }
-}
-
-void UHordeMainMenuWidget::UpdateQualityButtonsState(int32 ActiveLevel)
-{
-    auto SetBtnStyle = [](UButton* Btn, bool bActive)
-    {
-        if(!Btn) return;
-
-        FLinearColor Color = bActive ? FLinearColor(1.0f, 0.08f, 0.12f, 1.0f) : FLinearColor(0.06f, 0.06f, 0.08f, 0.9f);
-        Btn->SetBackgroundColor(Color);
-    };
-
-    SetBtnStyle(Btn_QualityLow, (ActiveLevel == 0));
-    SetBtnStyle(Btn_QualityMedium, (ActiveLevel == 1));
-    SetBtnStyle(Btn_QualityHigh, (ActiveLevel == 2));
-    SetBtnStyle(Btn_QualityEpic, (ActiveLevel == 3));
-}
-
-void UHordeMainMenuWidget::HandleSensitivityChanged(float Value)
-{
-    if(Text_SensitivityValue) Text_SensitivityValue->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Value)));
-    if(UHordeGameInstance* GI = Cast<UHordeGameInstance>(GetGameInstance())) GI->SetMouseSensitivity(Value);
-}
-
-void UHordeMainMenuWidget::PopulateKeybinds()
-{
-    if(!ScrollBox_Keybinds || !KeybindRowClass) return;
-
-    ScrollBox_Keybinds->ClearChildren();
-
-    APlayerController* PC = GetOwningPlayer();
-    if(!PC) return;
-
-    ULocalPlayer* LP = PC->GetLocalPlayer();
-    if(!LP) return;
-
-    UEnhancedInputLocalPlayerSubsystem* Subsystem = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
-    if(!Subsystem) return;
-
-    UEnhancedInputUserSettings* UserSettings = Subsystem->GetUserSettings();
-    
-    for(const FMenuKeybindActionDef& Def : RemappableActions)
-    {
-        FKey BoundKey = Def.DefaultKey;
-
-        //query current profile remapping if available
-        if(UserSettings)
-        {
-            if(const UEnhancedPlayerMappableKeyProfile* Profile = UserSettings->GetActiveKeyProfile())
-            {
-                if(const FKeyMappingRow* Row = Profile->GetPlayerMappingRows().Find(Def.MappingName))
-                {
-                    for(const FPlayerKeyMapping& Mapping : Row->Mappings)
-                    {
-                        //override the BoundKey Var with current key.
-                        BoundKey = Mapping.GetCurrentKey();
-                        break;
-                    }
-                }
-            }
-        }
-
-        //if current key profile is not available then populate with defaults.
-        UHordeKeybindRowWidget* RowWidget = CreateWidget<UHordeKeybindRowWidget>(this, KeybindRowClass);
-        if(RowWidget)
-        {
-            RowWidget->InitRow(Def.MappingName, Def.DisplayName, BoundKey);
-            UScrollBoxSlot* BoxSlot = Cast<UScrollBoxSlot>(ScrollBox_Keybinds->AddChild(RowWidget));
-            if(BoxSlot)
-            { 
-                BoxSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 4.f));
-                BoxSlot->SetHorizontalAlignment(HAlign_Fill);
-            }
-        }
-    }
-}
-
-void UHordeMainMenuWidget::HandleResetKeybinds()
-{
-	APlayerController* PC = GetOwningPlayer();
-	if(!PC) return;
-
-	ULocalPlayer* LP = PC->GetLocalPlayer();
-	if(!LP) return;
-
-	UEnhancedInputLocalPlayerSubsystem* Subsystem = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
-	if(!Subsystem) return;
-
-	if(UEnhancedInputUserSettings* UserSettings = Subsystem->GetUserSettings())
-	{
-		FGameplayTagContainer FailureReason;
-		UserSettings->ResetKeyProfileToDefault(UserSettings->GetCurrentKeyProfileIdentifier(), FailureReason);
-		UserSettings->ApplySettings();
-		UserSettings->AsyncSaveSettings();
-
-		PopulateKeybinds();
-	}
 }
 
 void UHordeMainMenuWidget::SetHoverReaction(EMenuEnemyReaction HoverReaction)

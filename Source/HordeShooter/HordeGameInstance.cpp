@@ -18,6 +18,7 @@ void UHordeGameInstance::Init()
         if(UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
         {
             UserSettings->LoadSettings();
+            UserSettings->SetResolutionScaleNormalized(1.0f);
             UserSettings->ApplySettings(false);
         }
     }

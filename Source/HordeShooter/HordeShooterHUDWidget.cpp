@@ -12,6 +12,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "HordeShooterCharacter.h"
 #include "HordeShooterPlayerController.h"
+#include "HordeSettingsWidget.h"
+#include "HordeArsenalWidget.h"
+#include "HordeGameInstance.h"
 
 void UHordeShooterHUDWidget::NativeConstruct()
 {
@@ -24,11 +27,18 @@ void UHordeShooterHUDWidget::NativeConstruct()
 	if(MaxLifeCores) MaxLifeCores->SetVisibility(ESlateVisibility::Visible);
 	if(GameOverPanel) GameOverPanel->SetVisibility(ESlateVisibility::Hidden);
 	if(UpgradePanel) UpgradePanel->SetVisibility(ESlateVisibility::Hidden);
+	if(PausePanel) PausePanel->SetVisibility(ESlateVisibility::Hidden);
+	HideSubOverlays();
 
 	if(RestartButton) RestartButton->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::OnRestartClicked);
 	if(Btn_UpgradeDamage) Btn_UpgradeDamage->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::OnDamageUpgradeClicked);
 	if(Btn_UpgradeHealth) Btn_UpgradeHealth->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::OnHealthUpgradeClicked);
 	if(Btn_UpgradeAmmo) Btn_UpgradeAmmo->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::OnAmmoUpgradeClicked);
+	if(Btn_Resume) Btn_Resume->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::HandleResumeClicked);
+	if(Btn_PauseSettings) Btn_PauseSettings->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::HandlePauseSettingsClicked);
+	if(Btn_PauseIntel) Btn_PauseIntel->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::HandlePauseIntelClicked);
+	if(Btn_Restart) Btn_Restart->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::HandleRestartClicked);
+	if(Btn_ExitToMainMenu) Btn_ExitToMainMenu->OnClicked.AddDynamic(this, &UHordeShooterHUDWidget::HandleExitToMainMenuClicked);
 
 	if(SurgeOverlay)
 	{
@@ -39,6 +49,21 @@ void UHordeShooterHUDWidget::NativeConstruct()
 	{
 		InvulnerabilityOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
 		InvulnerabilityOverlay->SetRenderOpacity(0.0f);
+	}
+
+	if(SubWidget_Settings)
+	{
+		SubWidget_Settings->OnSettingsClosed.AddDynamic(this, &UHordeShooterHUDWidget::OnSubSettingsClosed);
+	}
+	if(SubWidget_Arsenal)
+	{
+		SubWidget_Arsenal->OnArsenalClosed.AddDynamic(this, &UHordeShooterHUDWidget::OnSubArsenalClosed);
+	}
+
+	if(StartPromptPanel)
+	{
+		StartPromptPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if(Anim_PulsingPrompt) PlayAnimation(Anim_PulsingPrompt, 0.0f, 0, EUMGSequencePlayMode::Forward, 1.0f);
 	}
 
 	ToggleCrosshair(true);
@@ -264,4 +289,109 @@ void UHordeShooterHUDWidget::ExecuteUpgrade(EPlayerUpgradeType UpgradeType)
 	}
 	
 	UGameplayStatics::SetGamePaused(GetWorld(), false);
+}
+
+void UHordeShooterHUDWidget::ShowPauseMenu()
+{
+	ToggleCrosshair(false);
+	HideSubOverlays();
+	if(PausePanel) PausePanel->SetVisibility(ESlateVisibility::Visible);
+}
+
+void UHordeShooterHUDWidget::HidePauseMenu()
+{
+	HideSubOverlays();
+	if(PausePanel) PausePanel->SetVisibility(ESlateVisibility::Hidden);
+	ToggleCrosshair(true);
+}
+
+bool UHordeShooterHUDWidget::IsPauseMenuVisible() const
+{
+	return PausePanel && PausePanel->GetVisibility() == ESlateVisibility::Visible;
+}
+
+void UHordeShooterHUDWidget::HideStartPrompt()
+{
+	if(StartPromptPanel)
+	{
+		if(Anim_PulsingPrompt) StopAnimation(Anim_PulsingPrompt);
+		StartPromptPanel->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UHordeShooterHUDWidget::HandleResumeClicked()
+{
+	if(APlayerController* PC = GetOwningPlayer())
+	{
+		UGameplayStatics::SetGamePaused(GetWorld(), false);
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+	}
+	HidePauseMenu();
+}
+
+void UHordeShooterHUDWidget::HandlePauseSettingsClicked()
+{
+	if(SubWidget_Settings)
+	{
+		SubWidget_Settings->RefreshSettings();
+		SubWidget_Settings->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UHordeShooterHUDWidget::HandlePauseIntelClicked()
+{
+	if(SubWidget_Arsenal)
+	{
+		SubWidget_Arsenal->ResetToWeaponsTab();
+		SubWidget_Arsenal->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UHordeShooterHUDWidget::HandleRestartClicked()
+{
+	UWorld* World = GetWorld();
+	if(!World) return;
+
+	if(APlayerController* PC = GetOwningPlayer())
+	{
+		PC->bShowMouseCursor = false;
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+	UGameplayStatics::SetGamePaused(World, false);
+	FString CurrentLevel = UGameplayStatics::GetCurrentLevelName(World, true);
+	UGameplayStatics::OpenLevel(World, FName(*CurrentLevel));
+}
+
+void UHordeShooterHUDWidget::HandleExitToMainMenuClicked()
+{
+	UWorld* World = GetWorld();
+	if(!World) return;
+
+	UGameplayStatics::SetGamePaused(World, false);
+
+	if(UHordeGameInstance* GI = Cast<UHordeGameInstance>(GetGameInstance()))
+	{
+		UGameplayStatics::OpenLevel(World, GI->MainMenuLevelName);
+	}
+	else
+	{
+		UGameplayStatics::OpenLevel(World, FName("L_MainMenu"));
+	}
+}
+
+void UHordeShooterHUDWidget::OnSubSettingsClosed()
+{
+	if(SubWidget_Settings) SubWidget_Settings->SetVisibility(ESlateVisibility::Hidden);
+}
+
+void UHordeShooterHUDWidget::OnSubArsenalClosed()
+{
+	if(SubWidget_Arsenal) SubWidget_Arsenal->SetVisibility(ESlateVisibility::Hidden);
+}
+
+void UHordeShooterHUDWidget::HideSubOverlays()
+{
+	if(SubWidget_Settings) SubWidget_Settings->SetVisibility(ESlateVisibility::Hidden);
+	if(SubWidget_Arsenal)  SubWidget_Arsenal->SetVisibility(ESlateVisibility::Hidden);
 }

@@ -7,6 +7,8 @@
 #include "Framework/Commands/InputChord.h"
 #include "HordeKeybindRowWidget.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnKeybindCommittedSignature);
+
 class UTextBlock;
 class UInputKeySelector;
 
@@ -21,6 +23,11 @@ class HORDESHOOTER_API UHordeKeybindRowWidget : public UUserWidget
 public:
 	//initialize the row with the action mapping name, display name, and current key
 	void InitRow(FName InMappingName, const FText &InDisplayName, const FKey &CurrentKey);
+
+	UPROPERTY(BlueprintAssignable, Category = "Keybinds")
+	FOnKeybindCommittedSignature OnKeybindCommitted;
+
+	FName GetActionMappingName() const { return ActionMappingName; }
 
 protected: 
 	virtual void NativeConstruct() override;
