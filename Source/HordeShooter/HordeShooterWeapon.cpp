@@ -374,12 +374,32 @@ void AHordeShooterWeapon::PerformFire()
 		//impact fx:
 		if(EffectsToPlay->ImpactVFX)
 		{
-			UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-				GetWorld(),
-				EffectsToPlay->ImpactVFX,
-				HitResult.ImpactPoint,
-				HitRotation
-			);
+			if(HitResult.BoneName == FName("Head") && EffectsToPlay->HeadshotVFX)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+					GetWorld(),
+					EffectsToPlay->HeadshotVFX,
+					HitResult.ImpactPoint,
+					HitRotation,
+					FVector(1.0f),
+            		true,
+            		true,
+            	    ENCPoolMethod::AutoRelease
+				);
+			}
+			else
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+					GetWorld(),
+					EffectsToPlay->ImpactVFX,
+					HitResult.ImpactPoint,
+					HitRotation,
+					FVector(1.0f),
+            		true,
+            		true,
+            	    ENCPoolMethod::AutoRelease
+				);
+			}
 		}
 
 		//bullet hole decal:

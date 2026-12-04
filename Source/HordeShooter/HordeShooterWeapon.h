@@ -33,6 +33,9 @@ struct FImpactEffects
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	USoundBase* HeadshotSound;
 
+	UPROPERTY(EditDefaultsOnly)
+	UNiagaraSystem* HeadshotVFX;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Sound")
 	USoundBase* MeleeHitSound;
 
