@@ -67,6 +67,7 @@ void UHordeShooterHUDWidget::NativeConstruct()
 	}
 
 	ToggleCrosshair(true);
+	ToggleAltFireCooldown(false);
 }
 
 
@@ -394,4 +395,24 @@ void UHordeShooterHUDWidget::HideSubOverlays()
 {
 	if(SubWidget_Settings) SubWidget_Settings->SetVisibility(ESlateVisibility::Hidden);
 	if(SubWidget_Arsenal)  SubWidget_Arsenal->SetVisibility(ESlateVisibility::Hidden);
+}
+
+void UHordeShooterHUDWidget::ToggleAltFireCooldown(bool bShow)
+{
+	if(AltFireCooldownBar)
+	{
+		AltFireCooldownBar->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+}
+
+void UHordeShooterHUDWidget::UpdateAltFireCooldown(float Progress, bool bIsReady)
+{
+	if(!AltFireCooldownBar) return;
+
+	AltFireCooldownBar->SetPercent(Progress);
+
+	FLinearColor ReadyColor = FLinearColor(1.0f, 0.0f, 0.0f, 1.0f); // red
+	FLinearColor RechargingColor = FLinearColor(0.6f, 0.25f, 0.05f, 0.85f); // Burning Amber
+
+	AltFireCooldownBar->SetFillColorAndOpacity(bIsReady ? ReadyColor : RechargingColor);
 }

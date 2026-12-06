@@ -14,6 +14,8 @@
 #include "DamageableInterface.h"
 #include "ArenaManager.h"
 #include "PlayerProgressionComponent.h"
+#include "HordeShooterPlayerController.h"
+#include "HordeShooterHUDWidget.h"
 
 /*
     Decoupled logic for RayGun's primary fire(Beam):
@@ -27,6 +29,7 @@ ARayGun::ARayGun()
 {
     PrimaryActorTick.bCanEverTick = true;
     bCanAim = false;
+    bHasAltFireCooldown = true;
 
     BeamMuzzleGlowComp = CreateDefaultSubobject<UNiagaraComponent>(TEXT("BeamMuzzleGlowComp"));
 	BeamMuzzleGlowComp->SetupAttachment(Mesh, FName("SOC_MuzzleFlash"));
@@ -202,6 +205,27 @@ void ARayGun::Tick(float DeltaTime)
     {
         StopAltFire(); //stop charging if we lose the ability to fire
     }
+
+    //altfire cooldown tracker and updates:
+    if(bIsEquipped && CurrentOwner)
+    {
+        if(AHordeShooterPlayerController* PC = Cast<AHordeShooterPlayerController>(CurrentOwner->GetController()))
+        {
+            if(PC->PlayerHUDWidget)
+            {
+                float Progress = 1.0f;
+                if(bIsOnAltFireCooldown && AltFireCooldownDuration > 0.0f)
+                {
+                    float TimeRemaining = GetWorldTimerManager().GetTimerRemaining(AltFireCooldownTimerHandle);
+
+                    // 0 = cooldown just started, 1 = cooldown finished, Ready.
+                    Progress = 1.0f - FMath::Clamp(TimeRemaining/AltFireCooldownDuration, 0.0f, 1.0f);
+                }
+
+                PC->PlayerHUDWidget->UpdateAltFireCooldown(Progress, !bIsOnAltFireCooldown);
+            }
+        }
+    }
     
     //dynamic weapon glow:
     // if(DynamicWeaponMat)
@@ -325,6 +349,15 @@ void ARayGun::PerformBeamTick()
 
 void ARayGun::StartAltFire()
 {
+    if(bIsOnAltFireCooldown)
+    {
+        if(AltFireCooldownSound)
+		{
+			UGameplayStatics::PlaySound2D(GetWorld(), AltFireCooldownSound);
+		}
+        return;
+    }
+
     if(bIsReloading || bIsCharging || bIsFiringBeam || !bCanFire || !bCanAltFire) return;
 
     if(CurrentAmmo < AltFireAmmoCost)
@@ -457,20 +490,20 @@ void ARayGun::PerformAltFire()
     //broadcast
     OnAmmoChanged.Broadcast(CurrentAmmo, TotalAmmoReserve);
 
-    //alt fire cooldown:
-    float CooldownDuration = 0.0f;
+    //alt fire cooldown
     if(CurrentOwner && CurrentOwner->CharacterArms && ArmsDischargeMontage)
     {
         UAnimInstance* ArmsAnimInstance = CurrentOwner->CharacterArms->GetAnimInstance();
         if(ArmsAnimInstance)
         {
             ArmsAnimInstance->Montage_Play(ArmsDischargeMontage);
-            CooldownDuration += ArmsDischargeMontage->GetPlayLength();
+            AltFireCooldownDuration += ArmsDischargeMontage->GetPlayLength();
         }   
     }
 
     bCanAltFire = false;
-    GetWorldTimerManager().SetTimer(AltFireCooldownTimerHandle, this, &ARayGun::ResetAltFireCooldown, CooldownDuration, false);
+    bIsOnAltFireCooldown = true;
+    GetWorldTimerManager().SetTimer(AltFireCooldownTimerHandle, this, &ARayGun::ResetAltFireCooldown, AltFireCooldownDuration, false);
 
     FVector Start = CurrentOwner->FirstPersonCamera->GetComponentLocation();
     FVector ForwardVector = CurrentOwner->FirstPersonCamera->GetForwardVector();
@@ -498,13 +531,16 @@ void ARayGun::PerformAltFire()
     FCollisionObjectQueryParams ObjectQueryParams;
     ObjectQueryParams.AddObjectTypesToQuery(ECC_Pawn);
 
+    FCollisionQueryParams AOEQueryParams;
+    AOEQueryParams.AddIgnoredActor(this);
+
     bool bHasOverlaps = GetWorld()->OverlapMultiByObjectType(
         OverlapResults,
         ImpactPoint,
         FQuat::Identity,
         ObjectQueryParams, //only look for enemies(pawns), ignore walls and other objects
         SphereCol,
-        QueryParams
+        AOEQueryParams
     );
 
     if(bHasOverlaps)
@@ -593,4 +629,5 @@ void ARayGun::PerformAltFire()
 void ARayGun::ResetAltFireCooldown()
 {
     bCanAltFire = true;
+    bIsOnAltFireCooldown = false;
 }

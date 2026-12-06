@@ -106,6 +106,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon Stats")
 	float ShotImpulse = 8000.f; //force applied to enemies on kill or hit.
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon Stats|Alt Fire")
+	bool bHasAltFireCooldown = false;
+
 
 	//RECOIL SYSTEM:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon Stats|Recoil")

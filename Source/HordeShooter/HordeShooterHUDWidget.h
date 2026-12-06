@@ -60,6 +60,9 @@ protected:
 	UProgressBar* DashBar2; //right Bar
 
 	UPROPERTY(meta = (BindWidget))
+	UProgressBar* AltFireCooldownBar;
+
+	UPROPERTY(meta = (BindWidget))
 	UCanvasPanel* IndicatorCanvas;
 
 	//bp class for sub widget that shows damage direction indicator
@@ -143,6 +146,9 @@ public:
 	bool IsPauseMenuVisible() const;
 
 	void HideStartPrompt();
+
+	void ToggleAltFireCooldown(bool bShow);
+	void UpdateAltFireCooldown(float Progress, bool bIsReady);
 
 private:
 

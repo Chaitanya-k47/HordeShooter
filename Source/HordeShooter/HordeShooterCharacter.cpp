@@ -963,6 +963,8 @@ void AHordeShooterCharacter::EquipWeapon(AHordeShooterWeapon* NewWeapon)
 
 			//bind delegate to update HUD when ammo changes:
 			CurrentEquippedWeapon->OnAmmoChanged.AddDynamic(PC->PlayerHUDWidget, &UHordeShooterHUDWidget::UpdateAmmo);
+
+			PC->PlayerHUDWidget->ToggleAltFireCooldown(CurrentEquippedWeapon->bHasAltFireCooldown);
 		}
 	}
 
@@ -1184,6 +1186,7 @@ bool AHordeShooterCharacter::ReactToHit(float DamageAmount, const FVector& HitIm
 	if(CurrentHealth <= 0.f) return false; //already dead
 	
 	float FinalDamage = DamageAmount;
+	if(DamageSource == FName("RayGunAlt")) FinalDamage = DamageAmount * 0.25f; //RayGunAlt does quarter damage
 	if(bIsSurgeActive) FinalDamage *= SurgeDefenseMultiplier;
 
 	CurrentHealth -= FinalDamage;

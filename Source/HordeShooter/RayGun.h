@@ -95,6 +95,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Effects|Alt Fire")
 	USoundBase* AltFireBlastSound;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Effects|Alt Fire")
+	USoundBase* AltFireCooldownSound;
+
 	
 	//RAYGUN STATS:
 	//primary fire(continuous beam):
@@ -126,6 +129,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon Stats|Alt Fire")
 	float AltFireImpulse = 20000.0f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon Stats|Alt Fire")
+	float AltFireCooldownDuration = 10.0f;
+
 	//seconds you can hold alt fire charge before you are striked with a lightning bolt as overcharging penalty:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon Stats|Alt Fire")
 	float MaxOverchargeTime = 3.0f;
@@ -149,6 +155,7 @@ private:
 	//State Trackers:
 	bool bIsFiringBeam = false;
 	bool bIsCharging = false;
+	
 
 	FTimerHandle BeamDamageTimerHandle;
 
@@ -171,6 +178,7 @@ private:
 
 	//alt fire cooldown
 	bool bCanAltFire = true;
+	bool bIsOnAltFireCooldown = false;
 	FTimerHandle AltFireCooldownTimerHandle;
 	void ResetAltFireCooldown();
 
