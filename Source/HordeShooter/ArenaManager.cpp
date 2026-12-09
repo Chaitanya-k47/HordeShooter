@@ -419,121 +419,179 @@ void AArenaManager::GenerateAndRiseNewLayout()
 	ValidSpawnPoints.Empty();
 	BlockHasRamp.Init(false, GridSizeX * GridSizeY);
 
-	//pick a random seed offset for the noise so every generated layout is unique:
-	FVector2D NoiseOffset = FVector2D(FMath::RandRange(-10000.f, 10000.f), FMath::RandRange(-10000.f, 10000.f));
-
 	//centre index of grid:
-	int32 CenterX = GridSizeX/2;
-	int32 CenterY = GridSizeY/2;
+	const int32 CenterX = GridSizeX/2;
+	const int32 CenterY = GridSizeY/2;
+	const int32 TotalBlocks = GridSizeX * GridSizeY;
 
-	// 1. GENERATE PERLIN NOISE ARENA:
-	for(int32 X = 0; X < GridSizeX; ++X)
+	int32 GenerationAttempts = 0;
+	bool bLayoutIsValid = false;
+
+	float ElevatedRatio = 0.0f;
+	int32 HeightStepsSpan = 0;
+
+	// =========================================================================
+	// GENERATION & VARIETY VALIDATION LOOP
+	// =========================================================================
+	while(!bLayoutIsValid && GenerationAttempts < MaxRegenerationAttempts)
 	{
-		for(int32 Y = 0; Y < GridSizeY; ++Y)
-		{
-			int32 Index = (X * GridSizeY) + Y;
+		GenerationAttempts++;
 
-			//symmetry rule:
-			/*
-				ex. for GridSize = 8
-				Sample[0] == Sample[7]
-				Sample[1] == Sample[6]
-				Sample[2] == Sample[5]
-				Sample[3] == Sample[4]
-				Sample[i] == Sample[GridSize-1-i]
+		//pick a random seed offset for the noise so every generated layout is unique:
+		FVector2D NoiseOffset = FVector2D(FMath::RandRange(-10000.f, 10000.f), FMath::RandRange(-10000.f, 10000.f));
 
-				bilateral condition:
-					if(i >= Centre) mirror i.e. copy from (GridSize-1-i)
-					else dont mirror and keep it i
-
-				ex. i = 0, 1, 2, 3, 4, 5, 6, 7
-					Centre = GridSize/2 = 4
-					hence the samples become: 0, 1, 2, 3 ,3, 2, 3, 0
-			*/
-			int32 SampleX = X;
-			int32 SampleY = Y;
-			if(bUseSymmetry)
-			{
-				SampleX = (X >= CenterX) ? (GridSizeX-1-X) : X;
-				SampleY = (Y >= CenterY) ? (GridSizeY-1-Y) : Y;
-			}
-
-			//Generate perlin noise:
-			/*
-				SampleX, SampleY: which tile of arena is being generated.
-				NoiseFrequency: how "zoomed in" or "zoomed out" the terrain features are (large sweeping hills vs. choppy terrain), basically the sample scale.
-				NoiseOffset: where arena is cut from the infinite Perlin noise landscape, giving a different layout each generation
-				PerlinNoise2D(): samples that infinite smooth field and returns a value between approximately -1 and +1
-			*/
-			float RawNoise = FMath::PerlinNoise2D(
-				FVector2D(
-					SampleX * NoiseFrequency + NoiseOffset.X,
-					SampleY * NoiseFrequency + NoiseOffset.Y
-				)
-			);
-
-			//Normalize the noise between 0 and 1.
-			/*
-				formula: for [-1, 1] to [0, 1]
-				normalized noise = (Raw - RawMin)/(RawMax - RawMin)
-			*/
-			float NormalizedNoise = (RawNoise + 1.f) / 2.f;
-
-			//threshold: if its too low make the height zero i.e. flat ground
-			if(NormalizedNoise < 0.2f) NormalizedNoise = 0.f;
-
-			//quantization: turn smooth gradients into sharp blocky transition
-			int32 HeightMultiplier = FMath::RoundToInt(NormalizedNoise * MaxStairSteps);
-			HeightMultiplier = FMath::Clamp(HeightMultiplier, 0, MaxStairSteps);
-
-			TargetHeights[Index] = BlockLocZ + (BlockSize * HeightMultiplier);
-		}
-	}
-
-	// 2. EROSION PASS:
-	//fill in pot holes and trenches.
-	bool bNeedsErosion = true;
-
-	while(bNeedsErosion)
-	{
-		bNeedsErosion = false;
+		// 1. GENERATE PERLIN NOISE ARENA:
 		for(int32 X = 0; X < GridSizeX; ++X)
 		{
 			for(int32 Y = 0; Y < GridSizeY; ++Y)
 			{
 				int32 Index = (X * GridSizeY) + Y;
-				float CurrentH = TargetHeights[Index];
 
-				int32 HigherNeighbors = 0;
-				float LowestHigherH = 999999.0f; //track the height of the lowest higher neighbor to pull this block up
+				//symmetry rule:
+				/*
+					ex. for GridSize = 8
+					Sample[0] == Sample[7]
+					Sample[1] == Sample[6]
+					Sample[2] == Sample[5]
+					Sample[3] == Sample[4]
+					Sample[i] == Sample[GridSize-1-i]
 
-				//check 4 neighbors
-				TArray<int32> Neighbors;
+					bilateral condition:
+						if(i >= Centre) mirror i.e. copy from (GridSize-1-i)
+						else dont mirror and keep it i
 
-				if(X + 1 < GridSizeX) Neighbors.Add(((X + 1) * GridSizeY) + Y);
-				if(X - 1 >= 0) Neighbors.Add(((X - 1) * GridSizeY) + Y);
-				if(Y + 1 < GridSizeY) Neighbors.Add((X * GridSizeY) + (Y + 1));
-				if(Y - 1 >= 0) Neighbors.Add((X * GridSizeY) + (Y - 1));
-
-				for(int32 N_Index : Neighbors)
+					ex. i = 0, 1, 2, 3, 4, 5, 6, 7
+						Centre = GridSize/2 = 4
+						hence the samples become: 0, 1, 2, 3 ,3, 2, 3, 0
+				*/
+				int32 SampleX = X;
+				int32 SampleY = Y;
+				if(bUseSymmetry)
 				{
-					if(TargetHeights[N_Index] > CurrentH + 10.0f /*tolerance*/)
-					{
-						HigherNeighbors++;
-						if(TargetHeights[N_Index] < LowestHigherH) LowestHigherH = TargetHeights[N_Index]; //update the lowest heigher height
-					}
+					SampleX = (X >= CenterX) ? (GridSizeX-1-X) : X;
+					SampleY = (Y >= CenterY) ? (GridSizeY-1-Y) : Y;
 				}
 
-				//Skatepark: aggressively fills trenches (2 or more higher walls)
-				//JungleGym: only fills deep 1x1 potholes (3 or more higher walls)
-				int32 Threshold = (ArenaStyle == EArenaStyle::Skatepark) ? 2 : 3; 
-				if(HigherNeighbors >= Threshold)
+				//Generate perlin noise:
+				/*
+					SampleX, SampleY: which tile of arena is being generated.
+					NoiseFrequency: how "zoomed in" or "zoomed out" the terrain features are (large sweeping hills vs. choppy terrain), basically the sample scale.
+					NoiseOffset: where arena is cut from the infinite Perlin noise landscape, giving a different layout each generation
+					PerlinNoise2D(): samples that infinite smooth field and returns a value between approximately -1 and +1
+				*/
+				float RawNoise = FMath::PerlinNoise2D(
+					FVector2D(
+						SampleX * NoiseFrequency + NoiseOffset.X,
+						SampleY * NoiseFrequency + NoiseOffset.Y
+					)
+				);
+
+				//Normalize the noise between 0 and 1.
+				/*
+					formula: for [-1, 1] to [0, 1]
+					normalized noise = (Raw - RawMin)/(RawMax - RawMin)
+				*/
+				float NormalizedNoise = (RawNoise + 1.f) / 2.f;
+
+				//threshold: if its too low make the height zero i.e. flat ground
+				if(NormalizedNoise < 0.2f) NormalizedNoise = 0.f;
+
+				//quantization: turn smooth gradients into sharp blocky transition
+				int32 HeightMultiplier = FMath::RoundToInt(NormalizedNoise * MaxStairSteps);
+				HeightMultiplier = FMath::Clamp(HeightMultiplier, 0, MaxStairSteps);
+
+				TargetHeights[Index] = BlockLocZ + (BlockSize * HeightMultiplier);
+			}
+		}
+
+		// 2. EROSION PASS:
+		//fill in pot holes and trenches.
+		bool bNeedsErosion = true;
+
+		while(bNeedsErosion)
+		{
+			bNeedsErosion = false;
+			for(int32 X = 0; X < GridSizeX; ++X)
+			{
+				for(int32 Y = 0; Y < GridSizeY; ++Y)
 				{
-					TargetHeights[Index] = LowestHigherH;
-					bNeedsErosion = true; //rerun to ensure smooth cascading
+					int32 Index = (X * GridSizeY) + Y;
+					float CurrentH = TargetHeights[Index];
+
+					int32 HigherNeighbors = 0;
+					float LowestHigherH = 999999.0f; //track the height of the lowest higher neighbor to pull this block up
+
+					//check 4 neighbors
+					TArray<int32> Neighbors;
+
+					if(X + 1 < GridSizeX) Neighbors.Add(((X + 1) * GridSizeY) + Y);
+					if(X - 1 >= 0) Neighbors.Add(((X - 1) * GridSizeY) + Y);
+					if(Y + 1 < GridSizeY) Neighbors.Add((X * GridSizeY) + (Y + 1));
+					if(Y - 1 >= 0) Neighbors.Add((X * GridSizeY) + (Y - 1));
+
+					for(int32 N_Index : Neighbors)
+					{
+						if(TargetHeights[N_Index] > CurrentH + 10.0f /*tolerance*/)
+						{
+							HigherNeighbors++;
+							if(TargetHeights[N_Index] < LowestHigherH) LowestHigherH = TargetHeights[N_Index]; //update the lowest heigher height
+						}
+					}
+
+					//Skatepark: aggressively fills trenches (2 or more higher walls)
+					//JungleGym: only fills deep 1x1 potholes (3 or more higher walls)
+					int32 Threshold = (ArenaStyle == EArenaStyle::Skatepark) ? 2 : 3; 
+					if(HigherNeighbors >= Threshold)
+					{
+						TargetHeights[Index] = LowestHigherH;
+						bNeedsErosion = true; //rerun to ensure smooth cascading
+					}
 				}
 			}
 		}
+
+		// 3. VALIDATE TERRAIN VARIETY:
+		if(!bEnforceTerrainVariety)
+		{
+			bLayoutIsValid = true;
+			break;
+		}
+
+		int32 ElevatedBlockCount = 0;
+		float MinFoundHeight = 999999.0f;
+		float MaxFoundHeight = -999999.0f;
+
+		for(int32 i = 0; i < TotalBlocks; ++i)
+		{
+			float Height = TargetHeights[i];
+			
+			if(Height < MinFoundHeight) MinFoundHeight = Height;
+			if(Height > MaxFoundHeight) MaxFoundHeight = Height;
+
+			//any block at height above the base floor is considered elevated
+			if(Height > MinFoundHeight + 10.0f) ElevatedBlockCount++;
+		}
+
+		ElevatedRatio = static_cast<float>(ElevatedBlockCount) / static_cast<float>(TotalBlocks);
+		HeightStepsSpan = FMath::RoundToInt((MaxFoundHeight - MinFoundHeight) / BlockSize); //step difference between the highest and lowest block in the arena
+
+		// Criteria:
+		// A: feature density is within acceptable range (not empty floor, not giant flat roof)
+		const bool bValidDensity = (ElevatedRatio >= MinElevatedTileRatio) && (ElevatedRatio <= MaxElevatedTileRatio);
+		// B: vertical span meets minimum stair-step delta
+		const bool bValidHeightSpan = (HeightStepsSpan >= MinRequiredHeightSteps);
+
+		if (bValidDensity && bValidHeightSpan)
+		{
+			bLayoutIsValid = true;
+		}
+	}
+
+	if(!bLayoutIsValid)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ArenaManager] Could not satisfy terrain variety after %d attempts. Proceeding with best attempt."), MaxRegenerationAttempts);
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Yellow, FString::Printf(TEXT("[ArenaManager] Could not satisfy terrain variety after %d attempts. Proceeding with best attempt."), MaxRegenerationAttempts));
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Yellow, FString::Printf(TEXT("[ArenaManager] Elevated Ratio: %.2f, Height Steps Span: %d"), ElevatedRatio, HeightStepsSpan));
 	}
 
 	// 3. ACCESSIBILITY PASS:

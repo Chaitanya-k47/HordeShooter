@@ -133,6 +133,24 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Arena Config|Procedural")
 	bool bEnforceAccessibility = true; //smooths steep cliffs so ramps can always connect
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena Config|Procedural")
+	bool bEnforceTerrainVariety = true; //ensures the arena has a variety of heights and not just a flat plane
+
+	//minimum percentage of the arena that must be elevated above the lowest floor (eg. 0.20 = 20%)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena Config|Procedural", meta = (EditCondition = "bEnforceTerrainVariety", ClampMin = "0.05", ClampMax = "0.8"))
+	float MinElevatedTileRatio = 0.20f;
+
+	//maximum percentage of the arena that can be elevated (prevents giant flat rooftop plateaus)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena Config|Procedural", meta = (EditCondition = "bEnforceTerrainVariety", ClampMin = "0.2", ClampMax = "0.95"))
+	float MaxElevatedTileRatio = 0.75f;
+
+	//minimum number of distinct height steps the terrain must feature (eg. 2 means at least base + 2 hill tiers)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena Config|Procedural", meta = (EditCondition = "bEnforceTerrainVariety", ClampMin = "1", ClampMax = "10"))
+	int32 MinRequiredHeightSteps = 2;
+
+	//safety cap to prevent freezing the Game Thread
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena Config|Procedural", meta = (EditCondition = "bEnforceTerrainVariety", ClampMin = "1", ClampMax = "50"))
+	int32 MaxRegenerationAttempts = 15;
 
 	//anti camping:
 	UPROPERTY(EditAnywhere, Category = "Arena Config|Anti-Camping")

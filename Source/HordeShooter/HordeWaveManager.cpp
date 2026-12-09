@@ -9,6 +9,8 @@
 #include "HordeShooterPlayerController.h"
 #include "HordeShooterCharacter.h"
 #include "HordeShooterProjectile.h"	
+#include "Components/DecalComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 // Sets default values
 AHordeWaveManager::AHordeWaveManager()
@@ -31,6 +33,9 @@ void AHordeWaveManager::BeginPlay()
 
 	//create the enemy pools.
 	InitializePools();
+
+	//create decal pool:
+	InitializeDecalPool();
 
 	//create the energy orbs pickup pool:
 	if(PickupClass)
@@ -61,6 +66,7 @@ void AHordeWaveManager::BeginPlay()
 
 	//Bind to Arena layout delegate:
 	CachedArenaManager->OnArenaLayoutFinished.AddDynamic(this, &AHordeWaveManager::OnArenaReady);
+	CachedArenaManager->OnArenaLayoutFinished.AddDynamic(this, &AHordeWaveManager::ClearAllDecals); // to clear decals when arena layout shifts.
 
 	//debug:
 	GetWorldTimerManager().SetTimer(DebugTelemetryTimer, this, &AHordeWaveManager::PrintPoolStats, 0.2f, true);
@@ -352,6 +358,95 @@ void AHordeWaveManager::SpawnEnemyProjectile(const FVector& Location, const FVec
 			return;
 		}
 	}
+}
+
+void AHordeWaveManager::InitializeDecalPool()
+{
+	if(!BloodDecalMaterial) return;
+
+	DecalPool.Empty();
+	DecalMIDs.Empty();
+	DecalPool.Reserve(DecalPoolSize);
+	DecalMIDs.Reserve(DecalPoolSize);
+
+	for(int32 i = 0; i < DecalPoolSize; ++i)
+	{
+		//create a decal
+		UDecalComponent* Decal = NewObject<UDecalComponent>(this);
+		if(Decal)
+		{
+			Decal->RegisterComponentWithWorld(GetWorld());
+			Decal->SetVisibility(false);
+			Decal->bDestroyOwnerAfterFade = false;
+
+			//create and cache dynamic material instance for this decal.
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BloodDecalMaterial, this);
+			Decal->SetDecalMaterial(MID);
+
+			DecalPool.Add(Decal);
+			DecalMIDs.Add(MID);
+		}
+	}
+}
+
+void AHordeWaveManager::SpawnBloodSplatter(const FVector& ImpactPoint, const FVector& ImpactNormal)
+{
+	if(DecalPool.Num() == 0) return;
+
+	//grab the oldest decal from the pool
+	UDecalComponent* Decal = DecalPool[DecalHeadIndex];
+	UMaterialInstanceDynamic* MID = DecalMIDs[DecalHeadIndex];
+
+	//increment the head index for next time
+	DecalHeadIndex = (DecalHeadIndex + 1) % DecalPoolSize;
+
+	if(!Decal || !MID) return;
+
+	//randomize the decal variation
+	float RandomIndex = static_cast<float>(FMath::RandRange(0, 8));
+	MID->SetScalarParameterValue(FName("AtlasIndex"), RandomIndex);
+
+	//randomize its scale and spin:
+	float RandomSize = FMath::RandRange(DecalSizeRange.X, DecalSizeRange.Y);
+	Decal->DecalSize = FVector(DecalProjectionDepth, RandomSize, RandomSize); //(x=projection_depth, y=width, z=height)
+
+	//orient along -ImpactNormal and apply random rotation around that axis
+	FRotator DecalRotation = (-ImpactNormal).Rotation();
+	DecalRotation.Roll = FMath::RandRange(0.f, 360.f);
+
+	//set position and make visible.
+	Decal->SetWorldLocationAndRotation(ImpactPoint, DecalRotation);
+	Decal->SetVisibility(true);
+}
+
+void AHordeWaveManager::SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay)
+{
+	if(Delay <= 0.0f)
+	{
+		SpawnBloodSplatter(ImpactPoint, ImpactNormal);
+		return;
+	}
+
+	//Local timer handle; Unreal's TimerManager manages delegate lifetime automatically
+	FTimerHandle DropTimerHandle;
+	FTimerDelegate DropDelegate = FTimerDelegate::CreateWeakLambda(this, [this, ImpactPoint, ImpactNormal]()
+	{
+		SpawnBloodSplatter(ImpactPoint, ImpactNormal);
+	});
+
+	GetWorldTimerManager().SetTimer(DropTimerHandle, DropDelegate, Delay, false);
+}
+
+void AHordeWaveManager::ClearAllDecals()
+{
+	for(UDecalComponent* Decal : DecalPool)
+	{
+		if(Decal)
+		{
+			Decal->SetVisibility(false);
+		}
+	}
+	DecalHeadIndex = 0;
 }
 
 void AHordeWaveManager::PrintPoolStats()

@@ -122,8 +122,7 @@ void UHordeMainMenuWidget::OpenArsenalOverlay()
     if(Anim_PulsingBadge) StopAnimation(Anim_PulsingBadge);
     if(Badge_ArsenalNotification) Badge_ArsenalNotification->SetVisibility(ESlateVisibility::Collapsed);
 
-    //lock reaction to Flex while Arsenal is open
-    ActiveOverlayReaction = EMenuEnemyReaction::Flex;
+    ActiveOverlayReaction = EMenuEnemyReaction::Idle;
     BroadcastEnemyReaction(ActiveOverlayReaction);
 }
 
@@ -139,7 +138,7 @@ void UHordeMainMenuWidget::HandleSettingsClicked()
 	}
 
     //lock reaction to Confused while Settings is open
-	ActiveOverlayReaction = EMenuEnemyReaction::Confused;
+	ActiveOverlayReaction = EMenuEnemyReaction::Idle;
 	BroadcastEnemyReaction(ActiveOverlayReaction);
 }
 

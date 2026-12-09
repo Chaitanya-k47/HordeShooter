@@ -98,6 +98,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Effects|Alt Fire")
 	USoundBase* AltFireCooldownSound;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Effects|Alt Fire")
+	USoundBase* AltFireReadySound;
+
 	
 	//RAYGUN STATS:
 	//primary fire(continuous beam):

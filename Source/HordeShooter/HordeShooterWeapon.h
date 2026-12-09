@@ -17,6 +17,7 @@ class UNiagaraSystem;
 class UNiagaraComponent;
 class UMaterialInterface;
 class AHordeShooterCasing;
+class AHordeWaveManager;
 
 //a bundle of effects for a single surface type.
 USTRUCT(BlueprintType)
@@ -252,6 +253,9 @@ protected:
 
 	int32 BaseMaxAmmoReserve; //cached base amount for upgrade calculations
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects|Decals", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float BodyShotSplatterChance = 0.35f; // 35% default
+
 private:
 
 	//fire:
@@ -287,5 +291,7 @@ private:
 	bool bIsRecoveringRecoil = false;
 	FTimerHandle RecoilRecoveryTimerHandle;
 	void StartRecoilRecovery();
+
+	AHordeWaveManager* CachedWaveManager = nullptr;
 
 };

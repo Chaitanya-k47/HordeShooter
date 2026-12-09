@@ -15,6 +15,7 @@
 #include "HordeSettingsWidget.h"
 #include "HordeArsenalWidget.h"
 #include "HordeGameInstance.h"
+#include "HordeRadialProgressBar.h"
 
 void UHordeShooterHUDWidget::NativeConstruct()
 {
@@ -399,20 +400,15 @@ void UHordeShooterHUDWidget::HideSubOverlays()
 
 void UHordeShooterHUDWidget::ToggleAltFireCooldown(bool bShow)
 {
-	if(AltFireCooldownBar)
+	if(AltFireRadialProgressBar)
 	{
-		AltFireCooldownBar->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		AltFireRadialProgressBar->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 }
 
 void UHordeShooterHUDWidget::UpdateAltFireCooldown(float Progress, bool bIsReady)
 {
-	if(!AltFireCooldownBar) return;
+	if(!AltFireRadialProgressBar) return;
 
-	AltFireCooldownBar->SetPercent(Progress);
-
-	FLinearColor ReadyColor = FLinearColor(1.0f, 0.0f, 0.0f, 1.0f); // red
-	FLinearColor RechargingColor = FLinearColor(0.6f, 0.25f, 0.05f, 0.85f); // Burning Amber
-
-	AltFireCooldownBar->SetFillColorAndOpacity(bIsReady ? ReadyColor : RechargingColor);
+	AltFireRadialProgressBar->SetPercent(Progress);
 }

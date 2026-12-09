@@ -19,6 +19,8 @@
 #include "DamageableInterface.h"
 #include "Curves/CurveVector.h"
 #include "PlayerProgressionComponent.h"
+#include "HordeShooterEnemy.h"
+#include "HordeWaveManager.h"
 
 
 // Sets default values
@@ -67,6 +69,8 @@ void AHordeShooterWeapon::BeginPlay()
 	CurrentAmmo = MagSize;
 	TotalAmmoReserve = MaxAmmoReserve;
 	BaseMaxAmmoReserve = MaxAmmoReserve; 
+
+	CachedWaveManager = Cast<AHordeWaveManager>(UGameplayStatics::GetActorOfClass(GetWorld(), AHordeWaveManager::StaticClass()));
 
 	//Casings pool initialization:
 	if(CasingClass)
@@ -455,12 +459,59 @@ void AHordeShooterWeapon::PerformFire()
 					{
 						UGameplayStatics::PlaySoundAtLocation(GetWorld(), EffectsToPlay->HeadshotSound, HitResult.ImpactPoint);
 					}
+
+					//Blood splatter decal:
+					if(HitResult.GetActor()->IsA(AHordeShooterEnemy::StaticClass()))
+					{
+						bool bShouldSpawnSplatter = bIsHeadshot || (FMath::FRand() <= BodyShotSplatterChance);
+
+						if(bShouldSpawnSplatter)
+						{
+							if(CachedWaveManager)
+							{
+								FCollisionQueryParams BloodParams;
+								BloodParams.AddIgnoredActor(this); //ignore the weapon itself
+								BloodParams.AddIgnoredActor(CurrentOwner); //ignore the player
+								BloodParams.AddIgnoredActor(HitResult.GetActor()); //ignore the enemy that was hit
+								FCollisionObjectQueryParams ObjectParams;
+								ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic); //only hit Arena Blocks/Ramps
+
+								//1. EXIT-WOUND WALL SPLATTER (Immediate)
+								//fire trace through the enemy along the bullet path to hit a wall behind them
+								FVector WallTraceStart = HitResult.ImpactPoint;
+
+								//add random conical scatter to the trace direction
+								FVector ScatterDir = ForwardVector.RotateAngleAxis(FMath::RandRange(-15.0f, 15.0f), FVector::UpVector); //rotate around up vector
+								ScatterDir = ScatterDir.RotateAngleAxis(FMath::RandRange(-15.0f, 15.0f), FVector::RightVector); //rotate around right vector
+
+								FVector WallTraceEnd  = WallTraceStart + (ScatterDir * 600.0f); //reach up to 6 meters behind
+
+								FHitResult WallHit;
+								if(GetWorld()->LineTraceSingleByObjectType(WallHit, WallTraceStart, WallTraceEnd, ObjectParams, BloodParams))
+								{
+									CachedWaveManager->SpawnBloodSplatter(WallHit.ImpactPoint, WallHit.ImpactNormal);
+								}
+
+								//2. DRIPPING FLOOR SPLATTER (Delayed by 0.09s)
+								float ScatterX = FMath::RandRange(-35.0f, 35.0f);
+								float ScatterY = FMath::RandRange(-35.0f, 35.0f);
+								FVector FloorTraceStart = HitResult.ImpactPoint + FVector(ScatterX, ScatterY, 0.0f);
+								FVector FloorTraceEnd = FloorTraceStart - FVector(0.0f, 0.0f, 500.0f);
+
+								FHitResult FloorHit;
+								if (GetWorld()->LineTraceSingleByObjectType(FloorHit, FloorTraceStart, FloorTraceEnd, ObjectParams, BloodParams))
+								{
+									// Spawn 0.09 seconds later to match the visual flight time of blood chunks!
+									CachedWaveManager->SpawnDelayedBloodSplatter(FloorHit.ImpactPoint, FloorHit.ImpactNormal, 0.09f);
+								}
+							}
+						}
+					}
+
 				}
 			}
 		}
-
 	}
-
 
 	if(!bIsAutomatic)
 	{

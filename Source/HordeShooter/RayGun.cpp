@@ -630,4 +630,9 @@ void ARayGun::ResetAltFireCooldown()
 {
     bCanAltFire = true;
     bIsOnAltFireCooldown = false;
+
+    if(AltFireReadySound)
+    {
+        UGameplayStatics::PlaySound2D(GetWorld(), AltFireReadySound);
+    }
 }

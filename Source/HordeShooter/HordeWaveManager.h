@@ -11,6 +11,8 @@ class AHordeShooterEnemy;
 class AArenaManager;
 class AHordeShooterPickup;
 class AHordeShooterProjectile;
+class UDecalComponent;
+class UMaterialInstanceDynamic;
 enum class EPickupSize : uint8;
 enum class EPickupType : uint8;
 
@@ -53,6 +55,12 @@ public:
 	void SpawnPickup(const FVector& Location, EPickupType Type, EPickupSize Size);
 
 	void SpawnEnemyProjectile(const FVector& Location, const FVector& Direction, AActor* Shooter, FLinearColor PlasmaColor, float InDamage, float InSpeed);
+
+	UFUNCTION()
+	void SpawnBloodSplatter(const FVector& ImpactPoint, const FVector& ImpactNormal);
+	
+	//Delayed splatter (passes FVector by value for thread/timer safety)
+	void SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay);
 
 protected:
 	// Called when the game starts or when spawned
@@ -98,6 +106,20 @@ protected:
 	TSubclassOf<AHordeShooterEnemy> AmbientFodderClass;
 
 
+	//Blood splatter decal:
+	UPROPERTY(EditDefaultsOnly, Category = "Horde Setup|Decals")
+	UMaterialInterface* BloodDecalMaterial;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Horde Setup|Decals")
+	int32 DecalPoolSize = 128; //total active decals in arena.
+
+	UPROPERTY(EditDefaultsOnly, Category = "Horde Setup|Decals")
+	float DecalProjectionDepth = 15.0f; //how far the decal will project into the surface
+
+	UPROPERTY(EditDefaultsOnly, Category = "Horde Setup|Decals")
+	FVector2D DecalSizeRange = FVector2D(40.0f, 90.0f); //randomized decal size range
+
+
 private:
 	//POOLING AND TRACKING
 	UPROPERTY()
@@ -118,6 +140,25 @@ private:
 
 	int32 ActiveFodderEnemies = 0;
 	int32 UnspawnedFodderEnemies = 0;
+
+	//decal pool:
+	UPROPERTY()
+	TArray<UDecalComponent*> DecalPool; //pool of decals to be reused for blood splatter.
+
+	UPROPERTY()
+	TArray<UMaterialInstanceDynamic*> DecalMIDs; //pool of dynamic material instances for each and evercy decal in the pool.
+	/*
+		creating a separate pool of MIDs for each decal allows us to change the color of the decal without affecting other decals in the pool.
+		otherwise, if we just used the same material for all decals, changing the color of one decal would change the color of all decals in the pool, which is not what we want.
+
+		also this saves us from having to create a new MID every time we spawn a decal, which would be expensive.
+	*/
+
+	//ring buffer index for decal pool:
+	int32 DecalHeadIndex = 0;
+
+	void InitializeDecalPool();
+	void ClearAllDecals();
 
 	//TIMERS AND LOGIC:
 	FTimerHandle SpawnTimerHandle;

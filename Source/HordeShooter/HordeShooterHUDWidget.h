@@ -16,6 +16,7 @@ class UImage;
 class UHordeSettingsWidget;
 class UHordeArsenalWidget;
 class UWidgetAnimation;
+class UHordeRadialProgressBar;
 
 UCLASS()
 class HORDESHOOTER_API UHordeShooterHUDWidget : public UUserWidget
@@ -60,7 +61,7 @@ protected:
 	UProgressBar* DashBar2; //right Bar
 
 	UPROPERTY(meta = (BindWidget))
-	UProgressBar* AltFireCooldownBar;
+	UHordeRadialProgressBar* AltFireRadialProgressBar;
 
 	UPROPERTY(meta = (BindWidget))
 	UCanvasPanel* IndicatorCanvas;
