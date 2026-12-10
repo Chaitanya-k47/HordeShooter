@@ -461,7 +461,7 @@ void AHordeShooterWeapon::PerformFire()
 					}
 
 					//Blood splatter decal:
-					if(HitResult.GetActor()->IsA(AHordeShooterEnemy::StaticClass()))
+					if(HitResult.GetActor()->IsA(AHordeShooterEnemy::StaticClass()) && HitResult.PhysMaterial->SurfaceType == SurfaceType2)
 					{
 						bool bShouldSpawnSplatter = bIsHeadshot || (FMath::FRand() <= BodyShotSplatterChance);
 
@@ -489,10 +489,10 @@ void AHordeShooterWeapon::PerformFire()
 								FHitResult WallHit;
 								if(GetWorld()->LineTraceSingleByObjectType(WallHit, WallTraceStart, WallTraceEnd, ObjectParams, BloodParams))
 								{
-									CachedWaveManager->SpawnBloodSplatter(WallHit.ImpactPoint, WallHit.ImpactNormal);
+									CachedWaveManager->SpawnBloodSplatter(WallHit.ImpactPoint, WallHit.ImpactNormal, bIsHeadshot);
 								}
 
-								//2. DRIPPING FLOOR SPLATTER (Delayed by 0.09s)
+								//2. DRIPPING FLOOR SPLATTER (Delayed)
 								float ScatterX = FMath::RandRange(-35.0f, 35.0f);
 								float ScatterY = FMath::RandRange(-35.0f, 35.0f);
 								FVector FloorTraceStart = HitResult.ImpactPoint + FVector(ScatterX, ScatterY, 0.0f);
@@ -501,8 +501,8 @@ void AHordeShooterWeapon::PerformFire()
 								FHitResult FloorHit;
 								if (GetWorld()->LineTraceSingleByObjectType(FloorHit, FloorTraceStart, FloorTraceEnd, ObjectParams, BloodParams))
 								{
-									// Spawn 0.09 seconds later to match the visual flight time of blood chunks!
-									CachedWaveManager->SpawnDelayedBloodSplatter(FloorHit.ImpactPoint, FloorHit.ImpactNormal, 0.09f);
+									//spawn x seconds later to match the visual flight time of blood chunks
+									CachedWaveManager->SpawnDelayedBloodSplatter(FloorHit.ImpactPoint, FloorHit.ImpactNormal, 0.6f, bIsHeadshot);
 								}
 							}
 						}

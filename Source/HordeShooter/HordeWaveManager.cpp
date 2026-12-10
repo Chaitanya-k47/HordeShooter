@@ -389,7 +389,7 @@ void AHordeWaveManager::InitializeDecalPool()
 	}
 }
 
-void AHordeWaveManager::SpawnBloodSplatter(const FVector& ImpactPoint, const FVector& ImpactNormal)
+void AHordeWaveManager::SpawnBloodSplatter(const FVector& ImpactPoint, const FVector& ImpactNormal, bool bHeadshot)
 {
 	if(DecalPool.Num() == 0) return;
 
@@ -405,9 +405,15 @@ void AHordeWaveManager::SpawnBloodSplatter(const FVector& ImpactPoint, const FVe
 	//randomize the decal variation
 	float RandomIndex = static_cast<float>(FMath::RandRange(0, 8));
 	MID->SetScalarParameterValue(FName("AtlasIndex"), RandomIndex);
+	MID->SetScalarParameterValue(FName("SpawnTime"), GetWorld()->GetTimeSeconds());
 
 	//randomize its scale and spin:
 	float RandomSize = FMath::RandRange(DecalSizeRange.X, DecalSizeRange.Y);
+	if(bHeadshot)
+	{
+		double MidSize = (DecalSizeRange.X + DecalSizeRange.Y) * 0.5f;
+		RandomSize = FMath::RandRange(MidSize, DecalSizeRange.Y);
+	}
 	Decal->DecalSize = FVector(DecalProjectionDepth, RandomSize, RandomSize); //(x=projection_depth, y=width, z=height)
 
 	//orient along -ImpactNormal and apply random rotation around that axis
@@ -419,19 +425,19 @@ void AHordeWaveManager::SpawnBloodSplatter(const FVector& ImpactPoint, const FVe
 	Decal->SetVisibility(true);
 }
 
-void AHordeWaveManager::SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay)
+void AHordeWaveManager::SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay, bool bHeadshot)
 {
 	if(Delay <= 0.0f)
 	{
-		SpawnBloodSplatter(ImpactPoint, ImpactNormal);
+		SpawnBloodSplatter(ImpactPoint, ImpactNormal, bHeadshot);
 		return;
 	}
 
 	//Local timer handle; Unreal's TimerManager manages delegate lifetime automatically
 	FTimerHandle DropTimerHandle;
-	FTimerDelegate DropDelegate = FTimerDelegate::CreateWeakLambda(this, [this, ImpactPoint, ImpactNormal]()
+	FTimerDelegate DropDelegate = FTimerDelegate::CreateWeakLambda(this, [this, ImpactPoint, ImpactNormal, bHeadshot]()
 	{
-		SpawnBloodSplatter(ImpactPoint, ImpactNormal);
+		SpawnBloodSplatter(ImpactPoint, ImpactNormal, bHeadshot);
 	});
 
 	GetWorldTimerManager().SetTimer(DropTimerHandle, DropDelegate, Delay, false);

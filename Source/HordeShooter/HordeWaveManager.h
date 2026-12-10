@@ -57,10 +57,10 @@ public:
 	void SpawnEnemyProjectile(const FVector& Location, const FVector& Direction, AActor* Shooter, FLinearColor PlasmaColor, float InDamage, float InSpeed);
 
 	UFUNCTION()
-	void SpawnBloodSplatter(const FVector& ImpactPoint, const FVector& ImpactNormal);
+	void SpawnBloodSplatter(const FVector& ImpactPoint, const FVector& ImpactNormal, bool bHeadshot = false);
 	
 	//Delayed splatter (passes FVector by value for thread/timer safety)
-	void SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay);
+	void SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay, bool bHeadshot = false);
 
 protected:
 	// Called when the game starts or when spawned
