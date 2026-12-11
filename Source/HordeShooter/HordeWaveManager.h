@@ -11,6 +11,7 @@ class AHordeShooterEnemy;
 class AArenaManager;
 class AHordeShooterPickup;
 class AHordeShooterProjectile;
+class ARodmasterRemnant;
 class UDecalComponent;
 class UMaterialInstanceDynamic;
 enum class EPickupSize : uint8;
@@ -61,6 +62,8 @@ public:
 	
 	//Delayed splatter (passes FVector by value for thread/timer safety)
 	void SpawnDelayedBloodSplatter(FVector ImpactPoint, FVector ImpactNormal, float Delay, bool bHeadshot = false);
+
+	void SpawnRodmasterRemnant(const FVector& OriginLocation, const FVector& ForwardDirection);
 
 protected:
 	// Called when the game starts or when spawned
@@ -120,6 +123,14 @@ protected:
 	FVector2D DecalSizeRange = FVector2D(40.0f, 90.0f); //randomized decal size range
 
 
+	//Rodmaster Amongus ref:
+	UPROPERTY(EditDefaultsOnly, Category = "Horde Setup|Remnants")
+	TSubclassOf<ARodmasterRemnant> RodmasterRemnantClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Horde Setup|Remnants")
+	int32 RemnantPoolSize = 8;
+	 
+
 private:
 	//POOLING AND TRACKING
 	UPROPERTY()
@@ -159,6 +170,15 @@ private:
 
 	void InitializeDecalPool();
 	void ClearAllDecals();
+
+	UPROPERTY()
+	TArray<ARodmasterRemnant*> RemnantPool;
+	int32 RemnantHeadIndex = 0;
+
+	void InitializeRemnantPool();
+	void ClearAllRemnants();
+
+	void ExecuteArenaShiftAfterWave();
 
 	//TIMERS AND LOGIC:
 	FTimerHandle SpawnTimerHandle;

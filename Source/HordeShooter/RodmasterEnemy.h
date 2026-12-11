@@ -52,6 +52,8 @@ protected:
 
 	virtual void OnDeath_Implementation() override;
 
+	virtual FVector GetLootDropLocation() const override;
+
 	UFUNCTION(BlueprintCallable)
 	void ExecuteSlam(); //bind this in anim notify for slam montages
 

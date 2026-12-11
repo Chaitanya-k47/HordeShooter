@@ -527,9 +527,28 @@ void ARodmasterEnemy::OnDeath_Implementation()
 		{
 			UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), GibbingExplosionVFX, GetActorLocation(), GetActorRotation());
 		}
+
+        if(AActor* WaveManagerActor = UGameplayStatics::GetActorOfClass(GetWorld(), AHordeWaveManager::StaticClass()))
+		{
+			if(AHordeWaveManager* WaveManager = Cast<AHordeWaveManager>(WaveManagerActor))
+			{
+				WaveManager->SpawnRodmasterRemnant(GetActorLocation(), GetActorForwardVector());
+			}
+		}
 	}
 	else
 	{
 		Super::OnDeath_Implementation();
 	}
+}
+
+FVector ARodmasterEnemy::GetLootDropLocation() const
+{
+	//if dying to Overcharge, push the loot drop point in front of the legs
+	if(LastDamageSource == FName("Overcharge"))
+	{
+		return GetActorLocation() + (GetActorForwardVector() * 180.0f);
+	}
+
+	return GetActorLocation();
 }

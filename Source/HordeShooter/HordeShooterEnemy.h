@@ -166,6 +166,8 @@ public:
 	virtual void ActivateEnemy(const FTransform& SpawnTransform, const TArray<float>& DifficultyMultipliers); //for Difficulty multipliers index 0 is Attack multplier, index 1 is Health multiplier.
 	virtual void DeactivateEnemy();
 
+	//returns true if healed, false if dead or already at max health.
+	virtual bool Heal(float HealAmount);
 
 protected:
 	// Called when the game starts or when spawned
@@ -193,6 +195,8 @@ protected:
 	void OnDeath(); 
 	virtual void OnDeath_Implementation(); //default c++ implementation.
 
+	//defaults to the actor center, but bosses can offset it
+	virtual FVector GetLootDropLocation() const { return GetActorLocation(); }
 
 	//cache these so pooling doesnt cause infinite compound scaling
 	float BaseMaxHealth;

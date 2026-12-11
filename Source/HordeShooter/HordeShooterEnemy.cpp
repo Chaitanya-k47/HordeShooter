@@ -81,6 +81,14 @@ void AHordeShooterEnemy::BeginPlay()
 	DeactivateEnemy(); //start inactive.
 }
 
+bool AHordeShooterEnemy::Heal(float HealAmount)
+{
+	if(bIsDead || !bIsActive || CurrentHealth >= MaxHealth) return false;
+
+	CurrentHealth = FMath::Clamp(CurrentHealth + HealAmount, 0.0f, MaxHealth);
+	return true;
+}
+
 //for Difficulty multipliers index 0 is Attack multplier, index 1 is Health multiplier.
 void AHordeShooterEnemy::ActivateEnemy(const FTransform& SpawnTransform, const TArray<float>& DifficultyMultipliers)
 {
@@ -373,6 +381,8 @@ void AHordeShooterEnemy::Die()
 	//Drop logic:
 	if(CachedWaveManager && LastDamageSource != FName("Void"))
 	{
+		FVector LootSpawnLoc = GetLootDropLocation();
+
 		if(AmmoDrops.Num() > 0)
 		{
 			//ammo drop (RNG or HEADSHOT):
@@ -403,7 +413,7 @@ void AHordeShooterEnemy::Die()
 				}
 			}
 
-			if(bShouldDropAmmo) CachedWaveManager->SpawnPickup(GetActorLocation(), EPickupType::Ammo, AmmoSizeToDrop);
+			if(bShouldDropAmmo) CachedWaveManager->SpawnPickup(LootSpawnLoc, EPickupType::Ammo, AmmoSizeToDrop);
 		}
 
 		//Health drop (MELEE or PROXIMITY):
@@ -432,7 +442,7 @@ void AHordeShooterEnemy::Die()
 			}
 		}
 
-		if(bShouldDropHealth) CachedWaveManager->SpawnPickup(GetActorLocation(), EPickupType::Health, HealthSizeToDrop);
+		if(bShouldDropHealth) CachedWaveManager->SpawnPickup(LootSpawnLoc, EPickupType::Health, HealthSizeToDrop);
 
 		//Surge drop:
 		if(!bIsFodder)
@@ -441,19 +451,19 @@ void AHordeShooterEnemy::Die()
 
 			if(LastDamageSource == FName("Overcharge"))
 			{
-				CachedWaveManager->SpawnPickup(GetActorLocation(), EPickupType::Surge, EPickupSize::Large);
+				CachedWaveManager->SpawnPickup(LootSpawnLoc, EPickupType::Surge, EPickupSize::Large);
 			}
 
 			else if(bIsAirborne && bWasHeadshot)
 			{
-				CachedWaveManager->SpawnPickup(GetActorLocation(), EPickupType::Surge, EPickupSize::Medium);
+				CachedWaveManager->SpawnPickup(LootSpawnLoc, EPickupType::Surge, EPickupSize::Medium);
 			}
 		}
 
 		//LifeCore drop:
 		if(bDropLifeCore)
 		{
-			CachedWaveManager->SpawnPickup(GetActorLocation(), EPickupType::LifeCore, EPickupSize::Large);
+			CachedWaveManager->SpawnPickup(LootSpawnLoc, EPickupType::LifeCore, EPickupSize::Large);
 		}
 	}
 

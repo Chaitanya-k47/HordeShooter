@@ -9,8 +9,11 @@
 #include "HordeShooterPlayerController.h"
 #include "HordeShooterCharacter.h"
 #include "HordeShooterProjectile.h"	
+#include "RodmasterRemnant.h"
 #include "Components/DecalComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
 // Sets default values
 AHordeWaveManager::AHordeWaveManager()
@@ -36,6 +39,9 @@ void AHordeWaveManager::BeginPlay()
 
 	//create decal pool:
 	InitializeDecalPool();
+
+	//create rodmaster remnant pool:
+	InitializeRemnantPool();
 
 	//create the energy orbs pickup pool:
 	if(PickupClass)
@@ -113,6 +119,8 @@ void AHordeWaveManager::StartNextWave()
 	{
 		return;
 	}
+
+	ClearAllRemnants();
 
 	//reset the counters for new wave:
 	ActiveCoreEnemies = 0;
@@ -283,7 +291,7 @@ void AHordeWaveManager::OnEnemyDied(AHordeShooterEnemy* KilledEnemy)
 		}
 
 		FTimerHandle ArenaShiftTimer;
-		GetWorldTimerManager().SetTimer(ArenaShiftTimer, CachedArenaManager, &AArenaManager::BeginNewLayoutGeneration, 2.0f, false);
+		GetWorldTimerManager().SetTimer(ArenaShiftTimer, this, &AHordeWaveManager::ExecuteArenaShiftAfterWave, 2.0f, false);
 	}
 
 	//Wave replenishment
@@ -293,6 +301,17 @@ void AHordeWaveManager::OnEnemyDied(AHordeShooterEnemy* KilledEnemy)
 		FTimerHandle ReplenishTimer;
 		GetWorldTimerManager().SetTimer(ReplenishTimer, this, &AHordeWaveManager::SpawnSingleEnemy, RandomReplenishDelay, false);
 	}	
+}
+
+void AHordeWaveManager::ExecuteArenaShiftAfterWave()
+{
+	ClearAllRemnants();
+	ClearAllDecals();
+
+	if(CachedArenaManager)
+	{
+		CachedArenaManager->BeginNewLayoutGeneration();
+	}
 }
 
 void AHordeWaveManager::SpawnPickup(const FVector& Location, EPickupType Type, EPickupSize Size)
@@ -453,6 +472,72 @@ void AHordeWaveManager::ClearAllDecals()
 		}
 	}
 	DecalHeadIndex = 0;
+}
+
+void AHordeWaveManager::InitializeRemnantPool()
+{
+	if(!RodmasterRemnantClass) return;
+
+	RemnantPool.Empty();
+	RemnantPool.Reserve(RemnantPoolSize);
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	for(int32 i = 0; i < RemnantPoolSize; i++)
+	{
+		ARodmasterRemnant* Remnant = GetWorld()->SpawnActor<ARodmasterRemnant>(RodmasterRemnantClass, FVector(0.0f, 0.0f, 50000.0f), FRotator::ZeroRotator, SpawnParams);
+		if(Remnant)
+		{
+			Remnant->DeactivateRemnant();
+			RemnantPool.Add(Remnant);
+		}
+	}
+}
+
+void AHordeWaveManager::SpawnRodmasterRemnant(const FVector& OriginLocation, const FVector& ForwardDirection)
+{
+	if(RemnantPool.Num() == 0) return;
+
+	//trace straight down
+	FHitResult FloorHit;
+	FCollisionQueryParams Params;
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+
+	FVector TraceStart = OriginLocation + FVector(0.0f, 0.0f, 50.0f);
+	FVector TraceEnd = OriginLocation - FVector(0.0f, 0.0f, 1500.0f);
+
+	//If he exploded over the void, dont spawn and return
+	if(!GetWorld()->LineTraceSingleByObjectType(FloorHit, TraceStart, TraceEnd, ObjectParams, Params))
+	{
+		return;
+	}
+
+	//crab the olded mesh form pool
+	ARodmasterRemnant* Remnant = RemnantPool[RemnantHeadIndex];
+	RemnantHeadIndex = (RemnantHeadIndex + 1) % RemnantPool.Num();
+	if(Remnant)
+	{
+		//claculate feet offset
+		float MeshMinZ = Remnant->GetLegsMeshComp()->GetStaticMesh()->GetBoundingBox().Min.Z * Remnant->GetLegsMeshComp()->GetComponentScale().Z;
+		FVector SpawnLoc = FloorHit.ImpactPoint + (FloorHit.ImpactNormal * (-MeshMinZ + Remnant->GetLegsMeshComp()->GetComponentScale().Z));
+
+		//align local +Z strictly to the ramp normal, and local +X to Rodmaster's last forward vector
+		FMatrix AlignMatrix = FRotationMatrix::MakeFromZX(FloorHit.ImpactNormal, ForwardDirection);
+		FTransform RemnantTransform(AlignMatrix.Rotator(), SpawnLoc, FVector(1.0f));
+		Remnant->ActivateRemnant(RemnantTransform);
+	}
+
+}
+
+void AHordeWaveManager::ClearAllRemnants()
+{
+	for(ARodmasterRemnant* Remnant : RemnantPool)
+	{
+		if(Remnant) Remnant->DeactivateRemnant();
+	}
+	RemnantHeadIndex = 0;
 }
 
 void AHordeWaveManager::PrintPoolStats()
