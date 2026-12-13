@@ -1730,6 +1730,29 @@ void AHordeShooterCharacter::ApplyVoidPenaltyAndRespawn(FVector TargetRespawnLoc
 	GetWorldTimerManager().SetTimer(VoidRespawnTimerHandle, this, &AHordeShooterCharacter::ExecuteVoidTeleport, 1.0f, false);
 }
 
+void AHordeShooterCharacter::EnterHazardZone()
+{
+	ActiveHazardZoneCount++;
+
+	//only broadcast the moment when we step in the FIRST hazard zone
+	if(ActiveHazardZoneCount == 1)
+	{
+		OnHazardOverlapChanged.Broadcast(true);
+	}
+}
+
+void AHordeShooterCharacter::ExitHazardZone()
+{
+	//clamp at 0, so it cant go negative
+	ActiveHazardZoneCount = FMath::Max(0, ActiveHazardZoneCount - 1);
+
+	//only broadcast when we have left all the hazard zones
+	if(ActiveHazardZoneCount == 0)
+	{
+		OnHazardOverlapChanged.Broadcast(false);
+	}
+}
+
 void AHordeShooterCharacter::ExecuteVoidTeleport()
 {
 	SetActorLocation(CachedVoidRespawnLoc, false, nullptr, ETeleportType::TeleportPhysics);

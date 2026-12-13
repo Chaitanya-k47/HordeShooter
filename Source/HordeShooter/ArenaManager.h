@@ -64,9 +64,9 @@ public:
 	FOnArenaLayoutFinishedSignature OnArenaLayoutFinished;
 
 	UFUNCTION(BlueprintCallable, Category = "Arena|Hazards")
-	void FireOneLightningAtPlayer();
+	void FireOneLightningAtPlayer(float CustomPlayerDamage = -1.0f);
 
-	void ExecuteLightningStrike(FVector StrikeLocation);
+	void ExecuteLightningStrike(FVector StrikeLocation, float CustomPlayerDamage = -1.0f);
 
 	UFUNCTION(BlueprintCallable, Category = "Arena|Hazards")
 	void SetCombatActive(bool bIsActive);

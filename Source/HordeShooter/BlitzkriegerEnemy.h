@@ -58,6 +58,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stats")
 	FVector2D ConsecutiveStrikeDelayRange = FVector2D(0.2f, 0.4f);
 
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Stats")
+	float BaseLightningDamage = 20.0f;
+
+	//for run time scaling
+	float CurrentLightningDamage;
+
 private:
 	void SetEyeIntensityAndSize(float Intensity, float Size);
 

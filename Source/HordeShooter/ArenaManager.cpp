@@ -882,7 +882,7 @@ void AArenaManager::OnKillVolumeOverlap(UPrimitiveComponent* OverlappedComponent
 	}
 }
 
-void AArenaManager::FireOneLightningAtPlayer()
+void AArenaManager::FireOneLightningAtPlayer(float CustomPlayerDamage)
 {
 	if(!bIsCombatActive) return;
 
@@ -925,18 +925,17 @@ void AArenaManager::FireOneLightningAtPlayer()
 			}
 
 			FTimerHandle StrikeHandle;
-			FTimerDelegate StrikeDelegate = FTimerDelegate::CreateUObject(
-				this,
-				&AArenaManager::ExecuteLightningStrike,
-				StrikeLoc
-			);
-
+			FTimerDelegate StrikeDelegate = FTimerDelegate::CreateWeakLambda(this, [this, StrikeLoc, CustomPlayerDamage]()
+			{
+				ExecuteLightningStrike(StrikeLoc, CustomPlayerDamage);
+			});
+	
 			GetWorldTimerManager().SetTimer(StrikeHandle, StrikeDelegate, TelegraphTime, false);
 		}
 	}
 }
 
-void AArenaManager::ExecuteLightningStrike(FVector StrikeLocation)
+void AArenaManager::ExecuteLightningStrike(FVector StrikeLocation, float CustomPlayerDamage)
 {
 	float SkyZ = BlockLocZ + (MaxStairSteps * BlockSize) + LightningSpawnOffset;
 	FVector SkyLocation = FVector(StrikeLocation.X, StrikeLocation.Y, SkyZ);
@@ -1002,8 +1001,14 @@ void AArenaManager::ExecuteLightningStrike(FVector StrikeLocation)
 				float DamageToApply = LightningEnemyDamage;
 				if(HitActor->IsA(AHordeShooterCharacter::StaticClass()))
 				{
-					DamageToApply = LightningPlayerDamage;
-					if(GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Red, TEXT("ANTI-CAMP: ZEUS STRIKE!"));
+					if(CustomPlayerDamage >= 0.0f) // if custom player damage was passed:
+					{
+						DamageToApply = CustomPlayerDamage;
+					}
+					else //else fallback to LightningPlayerDamage
+					{
+						DamageToApply = LightningPlayerDamage;
+					}
 				}
 
 				FVector PushDirection = (HitActor->GetActorLocation() - StrikeLocation).GetSafeNormal2D();
@@ -1014,7 +1019,6 @@ void AArenaManager::ExecuteLightningStrike(FVector StrikeLocation)
 			}
 		}
 	}
-
 }
 
 void AArenaManager::SetCombatActive(bool bIsActive)

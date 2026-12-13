@@ -52,6 +52,12 @@ void UHordeShooterHUDWidget::NativeConstruct()
 		InvulnerabilityOverlay->SetRenderOpacity(0.0f);
 	}
 
+	if(HazardOverlay)
+	{
+		HazardOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+		HazardOverlay->SetRenderOpacity(0.0f);
+	}
+
 	if(SubWidget_Settings)
 	{
 		SubWidget_Settings->OnSettingsClosed.AddDynamic(this, &UHordeShooterHUDWidget::OnSubSettingsClosed);
@@ -67,10 +73,24 @@ void UHordeShooterHUDWidget::NativeConstruct()
 		if(Anim_PulsingPrompt) PlayAnimation(Anim_PulsingPrompt, 0.0f, 0, EUMGSequencePlayMode::Forward, 1.0f);
 	}
 
+	if(AHordeShooterCharacter* Player = Cast<AHordeShooterCharacter>(GetOwningPlayerPawn()))
+	{
+		Player->OnHazardOverlapChanged.AddDynamic(this, &UHordeShooterHUDWidget::HandleHazardOverlapChanged);
+	}
+
 	ToggleCrosshair(true);
 	ToggleAltFireCooldown(false);
 }
 
+void UHordeShooterHUDWidget::NativeDestruct()
+{
+	if(AHordeShooterCharacter* Player = Cast<AHordeShooterCharacter>(GetOwningPlayerPawn()))
+	{
+		Player->OnHazardOverlapChanged.RemoveDynamic(this, &UHordeShooterHUDWidget::HandleHazardOverlapChanged);
+	}
+
+	Super::NativeDestruct();
+}
 
 void UHordeShooterHUDWidget::UpdateAmmo(int32 CurrentAmmo, int32 TotalAmmoReserve)
 {
@@ -254,6 +274,19 @@ void UHordeShooterHUDWidget::ToggleInvulnerabilityEffect(bool bIsActive)
 		EUMGSequencePlayMode::Type PlayMode = bIsActive ? EUMGSequencePlayMode::Forward : EUMGSequencePlayMode::Reverse;
 
 		PlayAnimation(InvulFadeAnim, CurrentTime, 1, PlayMode);
+	}
+}
+
+void UHordeShooterHUDWidget::HandleHazardOverlapChanged(bool bIsInHazard)
+{
+	if(!HazardOverlay) return;
+
+	if(HazardFadeAnim)
+	{
+		float CurrentTime = GetAnimationCurrentTime(HazardFadeAnim);
+		EUMGSequencePlayMode::Type PlayMode = bIsInHazard ? EUMGSequencePlayMode::Forward : EUMGSequencePlayMode::Reverse;
+
+		PlayAnimation(HazardFadeAnim, CurrentTime, 1, PlayMode);
 	}
 }
 

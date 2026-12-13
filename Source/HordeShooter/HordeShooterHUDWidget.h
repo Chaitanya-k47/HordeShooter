@@ -88,6 +88,9 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	UImage* InvulnerabilityOverlay;
 
+	UPROPERTY(meta = (BindWidget))
+	UImage* HazardOverlay;
+
 	UPROPERTY(Transient, meta = (BindWidgetAnim))
 	UWidgetAnimation* GameOverFadeAnim;
 
@@ -96,6 +99,9 @@ protected:
 
 	UPROPERTY(Transient, meta = (BindWidgetAnim))
 	UWidgetAnimation* InvulFadeAnim;
+
+	UPROPERTY(Transient, meta = (BindWidgetAnim))
+	UWidgetAnimation* HazardFadeAnim;
 
 	// --- PAUSE MENU BINDINGS ---
 	UPROPERTY(meta = (BindWidget)) UWidget* PausePanel;
@@ -114,6 +120,7 @@ protected:
 	UPROPERTY(Transient, meta = (BindWidgetAnim)) UWidgetAnimation* Anim_PulsingPrompt;
 
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 public:
 
@@ -164,6 +171,9 @@ private:
 
 	UFUNCTION()
 	void OnAmmoUpgradeClicked();
+
+	UFUNCTION()
+	void HandleHazardOverlapChanged(bool bIsInHazard);
 
 	void ExecuteUpgrade(EPlayerUpgradeType UpgradeType);
 

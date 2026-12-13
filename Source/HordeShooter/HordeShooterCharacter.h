@@ -20,6 +20,8 @@ class UAudioComponent;
 class UNiagaraSystem;
 class UPlayerProgressionComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHazardOverlapChanged, bool, bIsInHazard);
+
 UCLASS()
 class HORDESHOOTER_API AHordeShooterCharacter : public ACharacter, public IDamageableInterface
 {
@@ -47,7 +49,13 @@ public:
 	bool Heal(float HealAmount);
 
 	//if player falls of the arena:
-	void ApplyVoidPenaltyAndRespawn(FVector TargetRespawnLoc); 
+	void ApplyVoidPenaltyAndRespawn(FVector TargetRespawnLoc);
+
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnHazardOverlapChanged OnHazardOverlapChanged;
+
+	void EnterHazardZone();
+	void ExitHazardZone();
 
 	FORCEINLINE float GetLowHealthThreshold() const { return LowHealthThreshold; }
 
@@ -594,5 +602,7 @@ private:
 
 	void TriggerRevivalBlast();
 	void EndInvulnerability();
+
+	int32 ActiveHazardZoneCount = 0;
 
 };

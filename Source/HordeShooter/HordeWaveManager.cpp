@@ -526,7 +526,20 @@ void AHordeWaveManager::SpawnRodmasterRemnant(const FVector& OriginLocation, con
 		//align local +Z strictly to the ramp normal, and local +X to Rodmaster's last forward vector
 		FMatrix AlignMatrix = FRotationMatrix::MakeFromZX(FloorHit.ImpactNormal, ForwardDirection);
 		FTransform RemnantTransform(AlignMatrix.Rotator(), SpawnLoc, FVector(1.0f));
-		Remnant->ActivateRemnant(RemnantTransform);
+
+		//index 0 : Attack multplier 
+		//index 1 : Health multiplier
+		TArray<float> DifficultyMultipliers = {1.f, 1.f};
+		if(EnemyAttackScalingCurve)
+		{
+			//we add +1 so the wave index evaluates at X=1.f for wave index 0
+			DifficultyMultipliers[0] = EnemyAttackScalingCurve->GetFloatValue(static_cast<float>(CurrentWaveIndex + 1));
+		}
+		if(EnemyHealthScalingCurve)
+		{
+			DifficultyMultipliers[1] = EnemyHealthScalingCurve->GetFloatValue(static_cast<float>(CurrentWaveIndex + 1));
+		}
+		Remnant->ActivateRemnant(RemnantTransform, DifficultyMultipliers);
 	}
 
 }

@@ -45,6 +45,8 @@ void ABlitzkriegerEnemy::ActivateEnemy(const FTransform& SpawnTransform, const T
 {
 	Super::ActivateEnemy(SpawnTransform, DifficultyMultipliers);
 
+	CurrentLightningDamage = BaseLightningDamage * DifficultyMultipliers[0];
+
 	GetWorldTimerManager().ClearTimer(StrikeWaveTimerHandle);
 	SetEyeIntensityAndSize(NormalEyeIntensity, NormalEyeSize);
 }
@@ -94,7 +96,7 @@ void ABlitzkriegerEnemy::ExecuteNextStrikeInWave()
 	AActor* ArenaActor = UGameplayStatics::GetActorOfClass(GetWorld(), AArenaManager::StaticClass());
 	if(AArenaManager* Arena = Cast<AArenaManager>(ArenaActor))
 	{
-		Arena->FireOneLightningAtPlayer(); 
+		Arena->FireOneLightningAtPlayer(CurrentLightningDamage); 
 	}
 
 	if(RemainingStrikesToCast > 0)

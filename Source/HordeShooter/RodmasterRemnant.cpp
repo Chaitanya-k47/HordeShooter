@@ -24,6 +24,7 @@ ARodmasterRemnant::ARodmasterRemnant()
 	LegsMeshComp->SetupAttachment(RootComponent);
 	
 	HazardRadiusComp->InitSphereRadius(FieldRadius);
+	HazardRadiusComp->SetGenerateOverlapEvents(false);
 	HazardRadiusComp->SetCollisionProfileName(TEXT("Custom"));
 	HazardRadiusComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HazardRadiusComp->SetCollisionObjectType(ECC_WorldDynamic);
@@ -48,13 +49,27 @@ ARodmasterRemnant::ARodmasterRemnant()
 	AmbientAudio->bAutoActivate = false;
 }
 
-void ARodmasterRemnant::ActivateRemnant(const FTransform &TargetTransform)
+void ARodmasterRemnant::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if(HazardRadiusComp)
+	{
+		HazardRadiusComp->OnComponentBeginOverlap.AddDynamic(this, &ARodmasterRemnant::HandleSphereBeginOverlap);
+		HazardRadiusComp->OnComponentEndOverlap.AddDynamic(this, &ARodmasterRemnant::HandleSphereEndOverlap);
+	}
+}
+
+void ARodmasterRemnant::ActivateRemnant(const FTransform &TargetTransform, const TArray<float>& DifficultyMultipliers)
 {
 	bIsActive = true;
+	CurrentDamageToPlayerPerPulse = DefaultDamageToPlayerPerPulse * DifficultyMultipliers[0];
+
 	SetActorTransform(TargetTransform, false, nullptr, ETeleportType::TeleportPhysics);
 
 	LegsMeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	HazardRadiusComp->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	HazardRadiusComp->SetGenerateOverlapEvents(true);
 
 	SetActorHiddenInGame(false);
 
@@ -76,6 +91,7 @@ void ARodmasterRemnant::DeactivateRemnant()
 
 	LegsMeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HazardRadiusComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HazardRadiusComp->SetGenerateOverlapEvents(false);
 
 	if(FieldVFX) FieldVFX->DeactivateImmediate();
 	if(AmbientAudio) AmbientAudio->Stop();
@@ -83,6 +99,7 @@ void ARodmasterRemnant::DeactivateRemnant()
 	SetActorHiddenInGame(true);
 	SetActorLocation(FVector(0.0f, 0.0f, 50000.0f), false, nullptr, ETeleportType::TeleportPhysics);
 }
+
 
 void ARodmasterRemnant::ExecuteHazardPulse()
 {
@@ -100,7 +117,7 @@ void ARodmasterRemnant::ExecuteHazardPulse()
 		{
 			if(IDamageableInterface* Damageable = Cast<IDamageableInterface>(Actor))
 			{
-				Damageable->ReactToHit(DamageToPlayerPerPulse, FVector::ZeroVector, NAME_None, FName("HazardZone"));
+				Damageable->ReactToHit(CurrentDamageToPlayerPerPulse, FVector::ZeroVector, NAME_None, FName("HazardZone"));
 			}
 		}
 		else if(AHordeShooterEnemy* Enemy = Cast<AHordeShooterEnemy>(Actor)) //heal enemy
@@ -109,4 +126,41 @@ void ARodmasterRemnant::ExecuteHazardPulse()
 		}
 
 	}
+}
+
+void ARodmasterRemnant::HandleSphereBeginOverlap(UPrimitiveComponent *OverlappedComponent, AActor *OtherActor, UPrimitiveComponent *OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult &SweepResult)
+{
+	if(bPlayerCurrentlyInside) return;
+
+	if(AHordeShooterCharacter* Player = Cast<AHordeShooterCharacter>(OtherActor))
+	{
+		bPlayerCurrentlyInside = true;
+		Player->EnterHazardZone();
+	}
+}
+
+void ARodmasterRemnant::HandleSphereEndOverlap(UPrimitiveComponent *OverlappedComponent, AActor *OtherActor, UPrimitiveComponent *OtherComp, int32 OtherBodyIndex)
+{
+	if(!bPlayerCurrentlyInside) return;
+
+	if(AHordeShooterCharacter* Player = Cast<AHordeShooterCharacter>(OtherActor))
+	{
+		bPlayerCurrentlyInside = false;
+		Player->ExitHazardZone();
+	}
+}
+
+void ARodmasterRemnant::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	//if remnant expire while player is still inside.
+	if(bPlayerCurrentlyInside)
+	{
+		bPlayerCurrentlyInside = false;
+		if(AHordeShooterCharacter* Player = Cast<AHordeShooterCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr))
+		{
+			Player->ExitHazardZone();
+		}
+	}
+
+	Super::EndPlay(EndPlayReason);
 }

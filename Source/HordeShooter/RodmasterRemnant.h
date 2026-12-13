@@ -20,7 +20,7 @@ public:
 	// Sets default values for this actor's properties
 	ARodmasterRemnant();
 
-	void ActivateRemnant(const FTransform &TargetTransform);
+	void ActivateRemnant(const FTransform &TargetTransform, const TArray<float>& DifficultyMultipliers);
 	void DeactivateRemnant();
 
 	UFUNCTION(BlueprintPure)
@@ -29,6 +29,9 @@ public:
 	bool bIsActive = false;
 
 protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UStaticMeshComponent* LegsMeshComp;
 
@@ -46,7 +49,7 @@ protected:
 	float FieldRadius = 600.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Hazard Config")
-	float DamageToPlayerPerPulse = 12.0f;
+	float DefaultDamageToPlayerPerPulse = 12.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Hazard Config")
 	float HealToEnemiesPerPulse = 25.0f;
@@ -58,4 +61,24 @@ private:
 	FTimerHandle PulseTimerHandle;
 	void ExecuteHazardPulse();
 
+	bool bPlayerCurrentlyInside = false;
+	float CurrentDamageToPlayerPerPulse = 0;
+
+	UFUNCTION()
+	void HandleSphereBeginOverlap(
+		UPrimitiveComponent* OverlappedComponent,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex,
+		bool bFromSweep,
+		const FHitResult& SweepResult
+	);
+
+	UFUNCTION()
+	void HandleSphereEndOverlap(
+		UPrimitiveComponent* OverlappedComponent,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex
+	);
 };
