@@ -12,6 +12,7 @@
 class UAnimMontage;
 class UAudioComponent;
 class USoundBase;
+class UNiagaraComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnAttackFinishedSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEnemyKilledSignature, AHordeShooterEnemy*, KilledEnemy);
@@ -169,6 +170,9 @@ public:
 	//returns true if healed, false if dead or already at max health.
 	virtual bool Heal(float HealAmount);
 
+	void SetEnraged(bool bEnrage);
+	bool IsEnraged() const{ return bIsEnraged; }
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -179,6 +183,30 @@ protected:
 	//DAMAGE INTERFACE:
 	virtual bool ReactToHit(float DamageAmount, const FVector& HitImpulse, FName HitBoneName, FName DamageSource = NAME_None) override;
 	virtual void Die();
+
+
+	//Enraged Config:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|State")
+	bool bIsEnraged = false;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Enraged")
+	float EnragedHealthMultiplier = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Enraged")
+	float EnragedDamageMultiplier = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Enraged")
+	float EnragedSpeedMultiplier = 1.4f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	UNiagaraComponent* EnragedVFXComp;
+
+	float BaseWalkSpeed;
+	float BaseSprintSpeed;
+
+	// Hook for BP to turn eyes bright red/fire when enraged
+	UFUNCTION(BlueprintImplementableEvent, Category = "Combat|Enraged")
+	void OnEnragedStateChanged(bool bEnrage);
 
 
 	//Callback when c++ action montages finishes

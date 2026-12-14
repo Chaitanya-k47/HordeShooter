@@ -4,7 +4,8 @@
 #include "HordeShooterPlayerController.h"
 #include "HordeShooterHUDWidget.h"
 #include "Kismet/GameplayStatics.h"
-
+#include "HordeWaveManager.h"
+#include "HordeShooterPickup.h"
 
 void AHordeShooterPlayerController::BeginPlay()
 {
@@ -143,7 +144,6 @@ bool AHordeShooterPlayerController::AddKill(FName DamageSource, bool bWasHeadsho
         }
 
         if(bDropCore) return true;
-		
     }
 
     //refresh the combo timer:
@@ -164,3 +164,34 @@ void AHordeShooterPlayerController::ResetSpree()
 	SpreeCount = 0;
 }
 
+void AHordeShooterPlayerController::AddDirectStylePoints(int32 Points)
+{
+	if(Points <= 0) return;
+
+	StylePoints += Points;
+	bool bDropCore = false;
+
+	if(StylePoints >= StylePointsRequiredForCore)
+	{
+		StylePoints -= StylePointsRequiredForCore;
+		bDropCore = true;
+	}
+
+	if(PlayerHUDWidget)
+	{
+		float StyleProgress = static_cast<float>(StylePoints) / static_cast<float>(StylePointsRequiredForCore);
+		PlayerHUDWidget->UpdateStyleMeter(StyleProgress);
+	}
+
+	if(bDropCore)
+	{
+		AActor* WaveManagerActor = UGameplayStatics::GetActorOfClass(GetWorld(), AHordeWaveManager::StaticClass());
+		if(AHordeWaveManager* WaveManager = Cast<AHordeWaveManager>(WaveManagerActor))
+		{
+			if(APawn* PlayerPawn = GetPawn())
+			{
+				WaveManager->SpawnPickup(PlayerPawn->GetActorLocation(), EPickupType::LifeCore, EPickupSize::Large);
+			}
+		}
+	}
+}

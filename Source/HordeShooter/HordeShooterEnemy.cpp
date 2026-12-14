@@ -13,6 +13,7 @@
 #include "Components/AudioComponent.h"
 #include "HordeShooterPlayerController.h"
 #include "HordeWaveManager.h"
+#include "NiagaraComponent.h"
 
 // Sets default values
 AHordeShooterEnemy::AHordeShooterEnemy()
@@ -35,6 +36,10 @@ AHordeShooterEnemy::AHordeShooterEnemy()
 	SprintAudioComp = CreateDefaultSubobject<UAudioComponent>(TEXT("SprintAudioComp"));
 	SprintAudioComp->SetupAttachment(GetMesh(), FName("Head"));
 	SprintAudioComp->bAutoActivate = false;
+
+	EnragedVFXComp = CreateDefaultSubobject<UNiagaraComponent>(TEXT("EnragedVFXComp"));
+	EnragedVFXComp->SetupAttachment(GetMesh());
+	EnragedVFXComp->bAutoActivate = false;
 
 	//CPU OPTIMIZATIONS:
 	MoveComp->bSweepWhileNavWalking = false;
@@ -69,6 +74,8 @@ void AHordeShooterEnemy::BeginPlay()
 
 	BaseMaxHealth = MaxHealth;
 	BaseAttackDamage = AttackDamage;
+	BaseSprintSpeed = SprintSpeed;
+	BaseWalkSpeed = WalkSpeed;
 
 	if(GetMesh() && GetMesh()->GetAnimInstance())
 	{
@@ -89,6 +96,39 @@ bool AHordeShooterEnemy::Heal(float HealAmount)
 	return true;
 }
 
+void AHordeShooterEnemy::SetEnraged(bool bEnrage)
+{
+	bIsEnraged = bEnrage;
+
+	if(bIsEnraged)
+	{
+		MaxHealth *= EnragedHealthMultiplier;
+		CurrentHealth = MaxHealth;
+		AttackDamage *= EnragedDamageMultiplier;
+		SprintSpeed = BaseSprintSpeed * EnragedSpeedMultiplier;
+		WalkSpeed = BaseWalkSpeed * EnragedSpeedMultiplier;
+		GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+
+		if(EnragedVFXComp)
+		{
+			EnragedVFXComp->Activate(true);
+		}
+	}
+	else
+	{
+		SprintSpeed = BaseSprintSpeed;
+		WalkSpeed = BaseWalkSpeed;
+		GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+
+		if(EnragedVFXComp)
+		{
+			EnragedVFXComp->Deactivate();
+		}
+	}
+
+	OnEnragedStateChanged(bIsEnraged);
+}
+
 //for Difficulty multipliers index 0 is Attack multplier, index 1 is Health multiplier.
 void AHordeShooterEnemy::ActivateEnemy(const FTransform& SpawnTransform, const TArray<float>& DifficultyMultipliers)
 {
@@ -100,7 +140,12 @@ void AHordeShooterEnemy::ActivateEnemy(const FTransform& SpawnTransform, const T
 	bIsDead = false;
 	bIsAttacking = false;
 	bIsStunned = false;
+	bIsEnraged = false;
 	CurrentHealth = MaxHealth;
+	SprintSpeed = BaseSprintSpeed;
+	WalkSpeed = BaseWalkSpeed;
+
+	if(EnragedVFXComp) EnragedVFXComp->DeactivateImmediate();
 
 	GetMesh()->SetSimulatePhysics(false); //Failsafe
 
@@ -143,6 +188,8 @@ void AHordeShooterEnemy::DeactivateEnemy()
 	bIsActive = false;
 
 	GetWorldTimerManager().ClearTimer(DespawnTimerHandle);
+
+	if(EnragedVFXComp) EnragedVFXComp->DeactivateImmediate();
 
 	//stop audio comp
 	if(SprintAudioComp) SprintAudioComp->Stop();
@@ -476,10 +523,14 @@ void AHordeShooterEnemy::Die()
 		AttackSoundRef->FadeOut(1.5f, 0.0f, EAudioFaderCurve::Linear);
 		AttackSoundRef = nullptr;
 	}
+	if(bIsEnraged)
+	{
+		if(EnragedVFXComp) EnragedVFXComp->DeactivateImmediate();
+	}
+
+	OnDeath(); // Triggers BP logic, then C++ default
 
 	OnEnemyKilled.Broadcast(this); //tell wave manager this enemy is dead
-	
-	OnDeath(); // Triggers BP logic, then C++ default
 
 	//Put Enemy AI to sleep and set timer for it to Deactivate/Despawn.
 	if(AEnemyAIController* AICon = Cast<AEnemyAIController>(GetController())) AICon->SleepAI();

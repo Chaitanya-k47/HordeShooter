@@ -8,7 +8,8 @@
 #include "ArenaManager.h"
 #include "HordeShooterPlayerController.h"
 #include "HordeShooterCharacter.h"
-#include "HordeShooterProjectile.h"	
+#include "HordeShooterProjectile.h"
+#include "HordeShooterPickup.h"
 #include "RodmasterRemnant.h"
 #include "Components/DecalComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -269,7 +270,20 @@ void AHordeWaveManager::OnEnemyDied(AHordeShooterEnemy* KilledEnemy)
 	}
 
 	//if all the enemies in the wave have been spawned and all active nemies are dead i.e. wave is cleared.
-	if(ActiveLivingEnemies <= 0 && ShuffledSpawnStack.Num() <= 0)
+	CheckWaveClearCondition();
+
+	//Wave replenishment
+	if(ShuffledSpawnStack.Num() > 0 && ActiveLivingEnemies < MaxEnemiesOnScreen)
+	{
+		float RandomReplenishDelay = FMath::RandRange(0.2f, 0.8f);
+		FTimerHandle ReplenishTimer;
+		GetWorldTimerManager().SetTimer(ReplenishTimer, this, &AHordeWaveManager::SpawnSingleEnemy, RandomReplenishDelay, false);
+	}	
+}
+
+void AHordeWaveManager::CheckWaveClearCondition()
+{
+	if(ActiveLivingEnemies <= 0 && ShuffledSpawnStack.Num() <= 0 && ActiveLivingRemnants <= 0)
 	{
 		CurrentWaveIndex++;
 
@@ -277,15 +291,17 @@ void AHordeWaveManager::OnEnemyDied(AHordeShooterEnemy* KilledEnemy)
 
 		//check and trigger upgrade screen:
 		//if current wave index is a multiple of UpgradeWaveInterval:
-		if(CurrentWaveIndex % UpgradeWaveInterval  == 0)
+		if(CurrentWaveIndex % UpgradeWaveInterval == 0)
 		{
 			if(AHordeShooterPlayerController* PC = Cast<AHordeShooterPlayerController>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
 			{
-				AHordeShooterCharacter* PlayerChar = Cast<AHordeShooterCharacter>(PC->GetPawn());
-				if(PlayerChar->CurrentHealth > 0.0f)
+				if(AHordeShooterCharacter* PlayerChar = Cast<AHordeShooterCharacter>(PC->GetPawn()))
 				{
-					FTimerHandle WaitABit;
-					GetWorldTimerManager().SetTimer(WaitABit, PC, &AHordeShooterPlayerController::ShowUpgradeScreen, 4.0f, false);
+					if(PlayerChar->CurrentHealth > 0.0f)
+					{
+						FTimerHandle WaitABit;
+						GetWorldTimerManager().SetTimer(WaitABit, PC, &AHordeShooterPlayerController::ShowUpgradeScreen, 4.0f, false);
+					}
 				}
 			}
 		}
@@ -293,14 +309,6 @@ void AHordeWaveManager::OnEnemyDied(AHordeShooterEnemy* KilledEnemy)
 		FTimerHandle ArenaShiftTimer;
 		GetWorldTimerManager().SetTimer(ArenaShiftTimer, this, &AHordeWaveManager::ExecuteArenaShiftAfterWave, 2.0f, false);
 	}
-
-	//Wave replenishment
-	else if(ShuffledSpawnStack.Num() > 0 && ActiveLivingEnemies < MaxEnemiesOnScreen)
-	{
-		float RandomReplenishDelay = FMath::RandRange(0.2f, 0.8f);
-		FTimerHandle ReplenishTimer;
-		GetWorldTimerManager().SetTimer(ReplenishTimer, this, &AHordeWaveManager::SpawnSingleEnemy, RandomReplenishDelay, false);
-	}	
 }
 
 void AHordeWaveManager::ExecuteArenaShiftAfterWave()
@@ -539,9 +547,72 @@ void AHordeWaveManager::SpawnRodmasterRemnant(const FVector& OriginLocation, con
 		{
 			DifficultyMultipliers[1] = EnemyHealthScalingCurve->GetFloatValue(static_cast<float>(CurrentWaveIndex + 1));
 		}
+
 		Remnant->ActivateRemnant(RemnantTransform, DifficultyMultipliers);
+		ActiveLivingRemnants++;
 	}
 
+}
+
+void AHordeWaveManager::OnRemnantDestroyed(ARodmasterRemnant* DestroyedRemnant)
+{
+	ActiveLivingRemnants = FMath::Max(0, ActiveLivingRemnants - 1);
+
+	CheckWaveClearCondition();
+}
+
+void AHordeWaveManager::SpawnEnragedFodderBatch(const FVector& OriginLocation, int32 Count)
+{
+	if(!AmbientFodderClass || !EnemyPools.Contains(AmbientFodderClass)) return;
+
+	if(ActiveLivingEnemies >= MaxEnemiesOnScreen) return;
+
+	int32 Spawned = 0;
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+
+	for(AHordeShooterEnemy* Enemy : EnemyPools[AmbientFodderClass].Pool)
+	{
+		if(Enemy && !Enemy->bIsActive && Spawned < Count)
+		{
+			if(ActiveLivingEnemies >= MaxEnemiesOnScreen) break;
+
+			float Angle = FMath::RandRange(0.0f, 360.0f);
+			float Dist = FMath::RandRange(200.0f, 350.0f);
+			FVector Offset = FVector(FMath::Cos(FMath::DegreesToRadians(Angle)), FMath::Sin(FMath::DegreesToRadians(Angle)), 0.0f) * Dist;
+
+			FVector TraceStart = OriginLocation + Offset + FVector(0.0f, 0.0f, 100.0f);
+			FVector TraceEnd = TraceStart - FVector(0.0f, 0.0f, 1500.0f);
+			FHitResult Hit;
+
+			FVector SpawnPos = OriginLocation + Offset;
+			if(GetWorld()->LineTraceSingleByObjectType(Hit, TraceStart, TraceEnd, ObjectParams, FCollisionQueryParams()))
+			{
+				SpawnPos = Hit.ImpactPoint + FVector(0.0f, 0.0f, 100.0f);
+			}
+
+			FTransform SpawnTransform(FRotator(0.0f, FMath::RandRange(0.0f, 360.0f), 0.0f), SpawnPos, FVector(1.0f));
+
+			//index 0 : Attack multplier 
+			//index 1 : Health multiplier
+			TArray<float> DifficultyMultipliers = {1.f, 1.f};
+			if(EnemyAttackScalingCurve)
+			{
+				//we add +1 so the wave index evaluates at X=1.f for wave index 0
+				DifficultyMultipliers[0] = EnemyAttackScalingCurve->GetFloatValue(static_cast<float>(CurrentWaveIndex + 1));
+			}
+			if(EnemyHealthScalingCurve)
+			{
+				DifficultyMultipliers[1] = EnemyHealthScalingCurve->GetFloatValue(static_cast<float>(CurrentWaveIndex + 1));
+			}
+			Enemy->ActivateEnemy(SpawnTransform, DifficultyMultipliers);
+			Enemy->SetEnraged(true);
+
+			ActiveLivingEnemies++;
+			ActiveFodderEnemies++;
+			Spawned++;
+		}
+	}
 }
 
 void AHordeWaveManager::ClearAllRemnants()
@@ -551,6 +622,8 @@ void AHordeWaveManager::ClearAllRemnants()
 		if(Remnant) Remnant->DeactivateRemnant();
 	}
 	RemnantHeadIndex = 0;
+
+	ActiveLivingRemnants = 0;
 }
 
 void AHordeWaveManager::PrintPoolStats()
@@ -591,6 +664,9 @@ void AHordeWaveManager::PrintPoolStats()
 	// Print the remaining elements in our Stack!
 	GEngine->AddOnScreenDebugMessage(4, 0.3f, FColor::Yellow, FString::Printf(TEXT("[WAVE] Left to Spawn: %d"), ShuffledSpawnStack.Num()));
 	GEngine->AddOnScreenDebugMessage(5, 0.3f, FColor::Orange, FString::Printf(TEXT("[WAVE] Max Screen Budget: %d"), MaxEnemiesOnScreen));
+
+	GEngine->AddOnScreenDebugMessage(5, 0.3f, FColor::Blue, FString::Printf(TEXT("[WAVE] Active Living Remnants: %d"), ActiveLivingRemnants));
+	
 }
 
 

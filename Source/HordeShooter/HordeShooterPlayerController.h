@@ -31,6 +31,9 @@ public:
 	//called when combo window expires
 	void ResetMultiKill();
 
+	//add flat style points
+	void AddDirectStylePoints(int32 Points);
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;

@@ -5,10 +5,13 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Components/AudioComponent.h"
 #include "DamageableInterface.h"
 #include "HordeShooterCharacter.h"
 #include "HordeShooterEnemy.h"
+#include "HordeWaveManager.h"
+#include "HordeShooterPlayerController.h"
 #include "Kismet/GameplayStatics.h"
 
 // Sets default values
@@ -53,6 +56,9 @@ void ARodmasterRemnant::BeginPlay()
 {
 	Super::BeginPlay();
 
+	AActor* WaveManagerActor = UGameplayStatics::GetActorOfClass(GetWorld(), AHordeWaveManager::StaticClass());
+	CachedWaveManager = Cast<AHordeWaveManager>(WaveManagerActor);
+
 	if(HazardRadiusComp)
 	{
 		HazardRadiusComp->OnComponentBeginOverlap.AddDynamic(this, &ARodmasterRemnant::HandleSphereBeginOverlap);
@@ -63,6 +69,7 @@ void ARodmasterRemnant::BeginPlay()
 void ARodmasterRemnant::ActivateRemnant(const FTransform &TargetTransform, const TArray<float>& DifficultyMultipliers)
 {
 	bIsActive = true;
+	CurrentHealth = MaxHealth;
 	CurrentDamageToPlayerPerPulse = DefaultDamageToPlayerPerPulse * DifficultyMultipliers[0];
 
 	SetActorTransform(TargetTransform, false, nullptr, ETeleportType::TeleportPhysics);
@@ -82,12 +89,14 @@ void ARodmasterRemnant::ActivateRemnant(const FTransform &TargetTransform, const
 
 	//start periodic pulse
 	GetWorldTimerManager().SetTimer(PulseTimerHandle, this, &ARodmasterRemnant::ExecuteHazardPulse, PulseInterval, true);
+	GetWorldTimerManager().SetTimer(EnragedSpawnTimerHandle, this, &ARodmasterRemnant::SpawnEnragedBatch, EnragedSpawnInterval, true, InitialEnragedSpawnDelay);
 }
 
 void ARodmasterRemnant::DeactivateRemnant()
 {
 	bIsActive = false;
 	GetWorldTimerManager().ClearTimer(PulseTimerHandle);
+	GetWorldTimerManager().ClearTimer(EnragedSpawnTimerHandle);
 
 	LegsMeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HazardRadiusComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -98,8 +107,60 @@ void ARodmasterRemnant::DeactivateRemnant()
 
 	SetActorHiddenInGame(true);
 	SetActorLocation(FVector(0.0f, 0.0f, 50000.0f), false, nullptr, ETeleportType::TeleportPhysics);
+
+	GEngine->AddOnScreenDebugMessage(5, 4.0f, FColor::Blue, FString::Printf(TEXT("Remnant Deactivated.")));
 }
 
+bool ARodmasterRemnant::ReactToHit(float DamageAmount, const FVector& HitImpulse, FName HitBoneName, FName DamageSource)
+{
+	if(!bIsActive || CurrentHealth <= 0.0f) return false;
+
+	float FinalDamage = DamageAmount;
+
+	if(DamageSource == FName("Melee")) FinalDamage *= MeleeDamageMultiplier;
+	else if(DamageSource == FName("SurgeDash"))FinalDamage *= SurgeDashDamageMultiplier;
+
+	CurrentHealth -= FinalDamage;
+
+	if(CurrentHealth <= 0.0f)
+	{
+		DestroyRemnant();
+	}
+
+	return false;
+}
+
+void ARodmasterRemnant::DestroyRemnant()
+{
+	GEngine->AddOnScreenDebugMessage(5, 4.0f, FColor::Blue, FString::Printf(TEXT("Remnant DESTROYED.")));
+
+	if(DestructionVFX)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), DestructionVFX, GetActorLocation(), GetActorRotation());
+	}
+	if(DestructionSFX)
+	{
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), DestructionSFX, GetActorLocation());
+	}
+
+	if(APlayerController* BasePC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
+	{
+		if(AHordeShooterPlayerController* PC = Cast<AHordeShooterPlayerController>(BasePC))
+		{
+			PC->AddDirectStylePoints(StylePointsOnDestroyed);
+		}
+	}
+
+	CachedWaveManager->OnRemnantDestroyed(this);
+	DeactivateRemnant();
+}
+
+void ARodmasterRemnant::SpawnEnragedBatch()
+{
+	if(!bIsActive) return;
+
+	CachedWaveManager->SpawnEnragedFodderBatch(GetActorLocation(), EnragedBatchSize);
+}
 
 void ARodmasterRemnant::ExecuteHazardPulse()
 {
@@ -152,6 +213,9 @@ void ARodmasterRemnant::HandleSphereEndOverlap(UPrimitiveComponent *OverlappedCo
 
 void ARodmasterRemnant::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorldTimerManager().ClearTimer(PulseTimerHandle);
+	GetWorldTimerManager().ClearTimer(EnragedSpawnTimerHandle);
+
 	//if remnant expire while player is still inside.
 	if(bPlayerCurrentlyInside)
 	{

@@ -65,6 +65,10 @@ public:
 
 	void SpawnRodmasterRemnant(const FVector& OriginLocation, const FVector& ForwardDirection);
 
+	void OnRemnantDestroyed(ARodmasterRemnant* DestroyedRemnant);
+
+	void SpawnEnragedFodderBatch(const FVector& OriginLocation, int32 Count);
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -152,6 +156,8 @@ private:
 	int32 ActiveFodderEnemies = 0;
 	int32 UnspawnedFodderEnemies = 0;
 
+	int32 ActiveLivingRemnants = 0;
+
 	//decal pool:
 	UPROPERTY()
 	TArray<UDecalComponent*> DecalPool; //pool of decals to be reused for blood splatter.
@@ -179,6 +185,8 @@ private:
 	void ClearAllRemnants();
 
 	void ExecuteArenaShiftAfterWave();
+
+	void CheckWaveClearCondition();
 
 	//TIMERS AND LOGIC:
 	FTimerHandle SpawnTimerHandle;

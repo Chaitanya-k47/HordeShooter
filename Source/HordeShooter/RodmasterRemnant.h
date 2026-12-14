@@ -4,21 +4,25 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "DamageableInterface.h"
 #include "RodmasterRemnant.generated.h"
 
 class UStaticMeshComponent;
 class USphereComponent;
 class UNiagaraComponent;
 class UAudioComponent;
+class AHordeWaveManager;
 
 UCLASS()
-class HORDESHOOTER_API ARodmasterRemnant : public AActor
+class HORDESHOOTER_API ARodmasterRemnant : public AActor, public IDamageableInterface
 {
 	GENERATED_BODY()
 	
 public:	
 	// Sets default values for this actor's properties
 	ARodmasterRemnant();
+
+	virtual bool ReactToHit(float DamageAmount, const FVector& HitImpulse, FName HitBoneName, FName DamageSource = NAME_None) override;
 
 	void ActivateRemnant(const FTransform &TargetTransform, const TArray<float>& DifficultyMultipliers);
 	void DeactivateRemnant();
@@ -44,6 +48,37 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UAudioComponent* AmbientAudio;
 
+	//STATS:
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Stats")
+	float MaxHealth = 350.0f;
+
+	float CurrentHealth = 350.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Stats")
+	float MeleeDamageMultiplier = 2.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Stats")
+	float SurgeDashDamageMultiplier = 3.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Stats")
+	int32 StylePointsOnDestroyed = 15;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Spawning")
+	int32 EnragedBatchSize = 2;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Spawning")
+	float InitialEnragedSpawnDelay = 3.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Spawning")
+	float EnragedSpawnInterval = 7.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Destruction")
+	class UNiagaraSystem* DestructionVFX;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Destruction")
+	class USoundBase* DestructionSFX;
+
+
 	//hazard field config
 	UPROPERTY(EditDefaultsOnly, Category = "Hazard Config")
 	float FieldRadius = 600.0f;
@@ -61,8 +96,14 @@ private:
 	FTimerHandle PulseTimerHandle;
 	void ExecuteHazardPulse();
 
+	FTimerHandle EnragedSpawnTimerHandle;
+	void SpawnEnragedBatch();
+	void DestroyRemnant();
+
 	bool bPlayerCurrentlyInside = false;
 	float CurrentDamageToPlayerPerPulse = 0;
+
+	AHordeWaveManager* CachedWaveManager = nullptr;
 
 	UFUNCTION()
 	void HandleSphereBeginOverlap(
