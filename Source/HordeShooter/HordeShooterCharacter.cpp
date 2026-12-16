@@ -1157,21 +1157,19 @@ bool AHordeShooterCharacter::IsCloseToWall()
 	FCollisionQueryParams QueryParams;
 	QueryParams.AddIgnoredActor(this);
 
-	bool bHit = GetWorld()->LineTraceSingleByChannel(
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+
+	bool bHit = GetWorld()->LineTraceSingleByObjectType(
 		HitResult,
 		Start,
 		End,
-		ECC_Visibility,
+		ObjectParams,
 		QueryParams
 	);
 
 	//DrawDebugLine(GetWorld(), Start, End, bHit ? FColor::Red : FColor::Green, false, -1.0f, 0, 2.0f);
-	if(bHit && HitResult.GetActor() && HitResult.GetActor()->IsA(APawn::StaticClass())) return false; //ignore pawns, only check for walls
-	else if(bHit && CurrentEquippedWeapon) CurrentEquippedWeapon->bIsLowered = true;
-	else
-	{
-		if(CurrentEquippedWeapon) CurrentEquippedWeapon->bIsLowered = false;
-	}
+	if(CurrentEquippedWeapon) CurrentEquippedWeapon->bIsLowered = bHit;
 
 	return bHit;
 }

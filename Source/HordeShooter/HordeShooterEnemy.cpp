@@ -38,7 +38,7 @@ AHordeShooterEnemy::AHordeShooterEnemy()
 	SprintAudioComp->bAutoActivate = false;
 
 	EnragedVFXComp = CreateDefaultSubobject<UNiagaraComponent>(TEXT("EnragedVFXComp"));
-	EnragedVFXComp->SetupAttachment(GetMesh());
+	EnragedVFXComp->SetupAttachment(GetMesh(), FName("Head"));
 	EnragedVFXComp->bAutoActivate = false;
 
 	//CPU OPTIMIZATIONS:
