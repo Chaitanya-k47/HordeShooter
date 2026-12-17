@@ -140,7 +140,7 @@ void AHordeShooterEnemy::ActivateEnemy(const FTransform& SpawnTransform, const T
 	bIsDead = false;
 	bIsAttacking = false;
 	bIsStunned = false;
-	bIsEnraged = false;
+	SetEnraged(false);
 	CurrentHealth = MaxHealth;
 	SprintSpeed = BaseSprintSpeed;
 	WalkSpeed = BaseWalkSpeed;
@@ -331,6 +331,13 @@ void AHordeShooterEnemy::OnMontageEnded(UAnimMontage* Montage, bool bInterrupted
 	}
 }
 
+void AHordeShooterEnemy::DeactivateNiagaraImmediate(UNiagaraComponent *NiagaraComp)
+{
+	if(NiagaraComp)
+    {
+        NiagaraComp->DeactivateImmediate();
+    }
+}
 
 bool AHordeShooterEnemy::ReactToHit(float DamageAmount, const FVector& HitImpulse, FName HitBoneName, FName DamageSource)
 {

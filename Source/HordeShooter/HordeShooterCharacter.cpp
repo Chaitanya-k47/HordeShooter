@@ -1596,13 +1596,18 @@ void AHordeShooterCharacter::HandleSurgeDashKill()
 		for(const FHitResult& Hit : HitResults)
 		{
 			AActor* HitActor = Hit.GetActor();
-			if(HitActor && !DashDamagedActors.Contains(HitActor) && HitActor->GetClass()->ImplementsInterface(UDamageableInterface::StaticClass()))
+
+			if(!IsValid(HitActor) || DashDamagedActors.Contains(HitActor)) continue;
+
+			if(HitActor->GetClass()->ImplementsInterface(UDamageableInterface::StaticClass()))
 			{
+				IDamageableInterface* Damageable = Cast<IDamageableInterface>(HitActor);
+				if(!Damageable) continue;
+
 				AHordeShooterEnemy* Enemy = Cast<AHordeShooterEnemy>(HitActor);
 				if(Enemy && Enemy->bIsDead) continue;
 
 				DashDamagedActors.Add(HitActor);
-				IDamageableInterface* Damageable = Cast<IDamageableInterface>(HitActor);
 
 				//default Setup for Non-Fodder Enemies
 				float DamageToApply = SurgeDashDamage;
@@ -1612,7 +1617,7 @@ void AHordeShooterCharacter::HandleSurgeDashKill()
 				FVector OutHitLocation = Hit.ImpactPoint;
 
 				//for fodder enemies
-				if(Enemy->bIsFodder)
+				if(Enemy != nullptr && Enemy->bIsFodder)
 				{
 					DamageToApply = 99999.0f;
 					ImpulseToApply = CurrentDashDirection * 400000.0f;

@@ -19,6 +19,7 @@ class USoundBase;
 class UAudioComponent;
 class UNiagaraSystem;
 class UPlayerProgressionComponent;
+class UNiagaraComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHazardOverlapChanged, bool, bIsInHazard);
 
@@ -437,7 +438,7 @@ protected:
 
 	//spped lines:
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Movement")
-	class UNiagaraComponent* SpeedLinesVFXComp;
+	UNiagaraComponent* SpeedLinesVFXComp;
 
 
 	//Weapon config:

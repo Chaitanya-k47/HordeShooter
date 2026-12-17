@@ -208,11 +208,12 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Combat|Enraged")
 	void OnEnragedStateChanged(bool bEnrage);
 
-
 	//Callback when c++ action montages finishes
 	UFUNCTION()
-	void OnMontageEnded(UAnimMontage* Montage, bool bInterrupted); 
+	void OnMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
+	UFUNCTION(BlueprintCallable, Category = "VFX")
+	void DeactivateNiagaraImmediate(UNiagaraComponent* NiagaraComp);
 
 	//HYBRID BP HOOKS for ENEMY VARIENTS:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Combat")
