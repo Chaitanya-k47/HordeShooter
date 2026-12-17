@@ -13,6 +13,7 @@
 #include "HordeWaveManager.h"
 #include "HordeShooterPlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 
 // Sets default values
 ARodmasterRemnant::ARodmasterRemnant()
@@ -97,6 +98,9 @@ void ARodmasterRemnant::DeactivateRemnant()
 	bIsActive = false;
 	GetWorldTimerManager().ClearTimer(PulseTimerHandle);
 	GetWorldTimerManager().ClearTimer(EnragedSpawnTimerHandle);
+	GetWorldTimerManager().ClearTimer(HitFlashTimerHandle);
+	
+	ClearHitFlash();
 
 	LegsMeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HazardRadiusComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -121,6 +125,8 @@ bool ARodmasterRemnant::ReactToHit(float DamageAmount, const FVector& HitImpulse
 	else if(DamageSource == FName("SurgeDash"))FinalDamage *= SurgeDashDamageMultiplier;
 
 	CurrentHealth -= FinalDamage;
+
+	TriggerHitFlash();
 
 	if(CurrentHealth <= 0.0f)
 	{
@@ -211,10 +217,36 @@ void ARodmasterRemnant::HandleSphereEndOverlap(UPrimitiveComponent *OverlappedCo
 	}
 }
 
+void ARodmasterRemnant::TriggerHitFlash()
+{
+	if(!LegsMeshComp || !HitFlashMaterial) return;
+
+	LegsMeshComp->SetOverlayMaterial(HitFlashMaterial);
+	
+	GetWorldTimerManager().SetTimer(
+		HitFlashTimerHandle,
+		this,
+		&ARodmasterRemnant::ClearHitFlash,
+		HitFlashDuration,
+		false
+	);
+}
+
+void ARodmasterRemnant::ClearHitFlash()
+{
+	if(LegsMeshComp)
+	{
+		LegsMeshComp->SetOverlayMaterial(nullptr);
+	}
+}
+
 void ARodmasterRemnant::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(PulseTimerHandle);
 	GetWorldTimerManager().ClearTimer(EnragedSpawnTimerHandle);
+	GetWorldTimerManager().ClearTimer(HitFlashTimerHandle);
+
+	ClearHitFlash();
 
 	//if remnant expire while player is still inside.
 	if(bPlayerCurrentlyInside)

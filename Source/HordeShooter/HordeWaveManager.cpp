@@ -581,8 +581,8 @@ void AHordeWaveManager::SpawnEnragedFodderBatch(const FVector& OriginLocation, i
 			float Dist = FMath::RandRange(200.0f, 350.0f);
 			FVector Offset = FVector(FMath::Cos(FMath::DegreesToRadians(Angle)), FMath::Sin(FMath::DegreesToRadians(Angle)), 0.0f) * Dist;
 
-			FVector TraceStart = OriginLocation + Offset + FVector(0.0f, 0.0f, 100.0f);
-			FVector TraceEnd = TraceStart - FVector(0.0f, 0.0f, 1500.0f);
+			FVector TraceStart = OriginLocation + Offset + FVector(0.0f, 0.0f, 3000.0f);
+			FVector TraceEnd = TraceStart - FVector(0.0f, 0.0f, 4000.0f);
 			FHitResult Hit;
 
 			FVector SpawnPos = OriginLocation + Offset;

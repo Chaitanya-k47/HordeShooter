@@ -48,6 +48,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UAudioComponent* AmbientAudio;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|HitFlash")
+	TObjectPtr<UMaterialInterface> HitFlashMaterial;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Remnant|HitFlash")
+	float HitFlashDuration = 0.1f;
+
 	//STATS:
 	UPROPERTY(EditDefaultsOnly, Category = "Remnant|Stats")
 	float MaxHealth = 350.0f;
@@ -122,4 +128,8 @@ private:
 		UPrimitiveComponent* OtherComp,
 		int32 OtherBodyIndex
 	);
+
+	FTimerHandle HitFlashTimerHandle;
+	void TriggerHitFlash();
+	void ClearHitFlash();
 };
