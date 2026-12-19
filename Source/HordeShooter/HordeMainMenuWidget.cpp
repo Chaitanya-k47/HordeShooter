@@ -10,6 +10,9 @@
 #include "Animation/WidgetAnimation.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "ShaderPipelineCache.h"
+#include "Components/ProgressBar.h"
+#include "Components/TextBlock.h"
 
 void UHordeMainMenuWidget::NativeConstruct()
 {
@@ -81,6 +84,28 @@ void UHordeMainMenuWidget::NativeConstruct()
             if(Badge_ArsenalNotification) Badge_ArsenalNotification->SetVisibility(ESlateVisibility::HitTestInvisible);
             if(Anim_PulsingBadge) PlayAnimation(Anim_PulsingBadge, 0.0f, 0, EUMGSequencePlayMode::Forward, 1.0f); // 0 loops = infinite
         }
+    }
+
+    //8. shader pre-warm check:
+    int32 RemainingShaders = FShaderPipelineCache::NumPrecompilesRemaining(); 
+    if(RemainingShaders > 0) //shaders yet to compile
+    {
+        TotalInitialShadersToCompile = RemainingShaders;
+
+        if(Overlay_ShaderPrewarm) Overlay_ShaderPrewarm->SetVisibility(ESlateVisibility::Visible);
+		if(Btn_Play) Btn_Play->SetIsEnabled(false);
+
+        GetWorld()->GetTimerManager().SetTimer(
+			ShaderPrewarmTimerHandle, 
+			this, 
+			&UHordeMainMenuWidget::CheckShaderCompilationStatus, 
+			0.1f, 
+			true
+		);
+    }
+    else //shaders already compiled
+    {
+        if(Overlay_ShaderPrewarm) Overlay_ShaderPrewarm->SetVisibility(ESlateVisibility::Collapsed);
     }
 }
 
@@ -215,6 +240,37 @@ void UHordeMainMenuWidget::BroadcastEnemyReaction(EMenuEnemyReaction Reaction)
 	}
 }
 
+void UHordeMainMenuWidget::CheckShaderCompilationStatus()
+{
+    int32 Remaining = FShaderPipelineCache::NumPrecompilesRemaining();
+
+    //update the progress bar:
+    if(TotalInitialShadersToCompile > 0 && ProgressBar_ShaderPrewarm)
+    {
+        int32 Compiled = TotalInitialShadersToCompile - Remaining;
+        float Progress = FMath::Clamp(static_cast<float>(Compiled) / static_cast<float>(TotalInitialShadersToCompile), 0.0f, 1.0f);
+
+        ProgressBar_ShaderPrewarm->SetPercent(Progress);
+
+        if(Text_ShaderPrewarmStatus)
+		{
+			FString StatusString = FString::Printf(TEXT("COMPILING SHADERS... %d%% (%d/%d REMAINING)"), FMath::RoundToInt(Progress * 100.0f), Remaining, TotalInitialShadersToCompile);
+			Text_ShaderPrewarmStatus->SetText(FText::FromString(StatusString));
+		}
+    }
+
+    //if compilation complete:
+    if(Remaining <= 0)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(ShaderPrewarmTimerHandle);
+
+		if(Btn_Play) Btn_Play->SetIsEnabled(true);
+		if(Overlay_ShaderPrewarm)
+		{
+			Overlay_ShaderPrewarm->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+}
 
 
 

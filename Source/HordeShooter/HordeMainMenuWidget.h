@@ -12,6 +12,8 @@ class UWidgetAnimation;
 class UCanvasPanel;
 class UHordeArsenalWidget;
 class UHordeSettingsWidget;
+class UProgressBar;
+class UTextBlock;
 
 /**
  * 
@@ -47,6 +49,16 @@ protected:
 	//CREDITS MODAL
 	UPROPERTY(meta = (BindWidget)) UWidget* Overlay_Credits;
 	UPROPERTY(meta = (BindWidget)) UButton* Btn_CloseCredits;
+
+	//PRE_WARM SHADER OVERLAY
+	UPROPERTY(meta = (BindWidget))
+	UWidget* Overlay_ShaderPrewarm;
+
+	UPROPERTY(meta = (BindWidget))
+	UProgressBar* ProgressBar_ShaderPrewarm;
+
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* Text_ShaderPrewarmStatus;
 
 private:
 	//button click handlers
@@ -86,4 +98,9 @@ private:
 
 	UPROPERTY()
 	TScriptInterface<IMenuStageReactionInterface> CachedStageEnemy;
+
+	//shader compilation:
+	FTimerHandle ShaderPrewarmTimerHandle;
+	int32 TotalInitialShadersToCompile = 0;
+	void CheckShaderCompilationStatus();
 };
